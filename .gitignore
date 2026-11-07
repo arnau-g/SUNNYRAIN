@@ -1,0 +1,25 @@
+# --- KiCad ---
+*-backups/
+fp-info-cache
+*.lck
+\#auto_saved_files#
+_autosave-*
+*.kicad_prl
+*-bak
+
+# --- Nextion ---
+*.tft
+
+# --- Python / MicroPython ---
+__pycache__/
+*.pyc
+*.mpy
+
+# --- Office ---
+~$*
+*.tmp
+
+# --- Sistema ---
+.DS_Store
+Thumbs.db
+desktop.ini
