@@ -1,12 +1,75 @@
 """
 Parasol Corporation — Sistema de Desinfeccion
 ESP32-S3-DevKitC-1 (N8R8) + Nextion NX4832K035 + OLED SH1106 1.3"
-MicroPython v8.6
+MicroPython v8.8
 
 Base: v7.1 (maquina de estados, persistencia, OLED) + script de pruebas
 1 a 1 (pines reales de servos/bomba/nebulizador) + flotadores de nivel.
 
 RESUMEN DE CAMBIOS
+  v8.8
+  - MODO_PRUEBAS: el MISMO firmware con tiempos de ciclo cortos (30 s,
+    45 s y 1 min, tabla TIEMPOS_PRUEBA). parasol_v8_pruebas.py es este
+    mismo archivo con MODO_PRUEBAS = True; nada mas cambia.
+  - M7 nebulizacion en frio con NEBU_F: BOM3 llena el tanque intermedio
+    (igual que antes), NEBU_F inyecta 2 min y se apaga, la camara se
+    queda cerrada 8 min (10 min en total) y al terminar abre el
+    desague. En pruebas: 1 min en total (12 s de inyeccion). No usa
+    precalentamiento ni cuenta como uso de la resistencia.
+  - Reposo desde splash, menu o fin (no solo splash). Los LEDs siguen a
+    la Nextion: si ella se duerme, ellos se apagan; al despertar, todo
+    regresa al splash con los LEDs prendidos.
+  - Antes de dormir se guardan en flash los contadores de ciclos
+    (completados / cancelados) y el tiempo desde el ultimo uso (para
+    decidir si precalentar). Los contadores tambien se guardan al final
+    de cada ciclo y se recuperan al arrancar.
+  - "Completado" (page3) espera SIEMPRE el toque del usuario (abre la
+    puerta, saca sus cosas y toca): LEDs apagados mientras; al tocar se
+    prenden y regresa al splash (page0). El
+    aviso de "Cancelado" tambien deja los LEDs apagados hasta el menu.
+  - El firmware manda thsp=0 al arrancar: la Nextion ya no se duerme
+    sola (el HMI traia thsp=60 en page0). El reposo lo maneja el ESP con
+    REPOSO_MS = 60 s, igual que el HMI, y apaga pantalla, LEDs y OLED
+    juntos.
+  - Cancelar regresa al MENU (antes al splash): aviso "Cancelado" y
+    luego menu; tambien desde el bloqueo de un bote.
+  - Sin sensor de puerta: la seguridad la da el servo del seguro. El
+    renglon "Puerta" de page4 muestra lo que se le mando al servo:
+    "OK" (bloqueada, verde) o "LIBRE" (ambar).
+  - Paro de emergencia = boton RESET del ESP32: al resetear, los 4N25
+    se apagan (todo OFF); al arrancar, si habia un ciclo activo, se
+    asegura la camara como en un corte de luz.
+  - NEBU_F en GPIO15 -> opto nuevo (4N25 + 180 ohm, igual que CH1-CH12).
+  - Se QUITA el bloqueo "vaso con quimico" de la v8.6: los ciclos de
+    sales ya no piden nada despues de un M7. En su lugar, contador de
+    usos: cada ciclo M4-M7 que nebulizo (terminado o cancelado) suma 1;
+    con USOS_PARA_LIMPIEZA (3) el menu muestra en lblAviso "Haz la
+    Limpieza manual" en ambar y M4-M7 quedan BLOQUEADOS: page4
+    "Limpieza requerida" y regresa al menu hasta que se haga un M8
+    completo (precalienta solo si la pistola esta fria). Un M8 completo
+    regresa el contador a 0. Se guarda en flash.
+  - Purga despues de M7 (quimico): al terminar o cancelar un M7 que
+    cargo quimico queda purga_pendiente (en flash) y el menu recomienda
+    la limpieza. Si no se hace la Limpieza manual y se elige un ciclo
+    de sales (M4-M6), page4 obliga la PURGA: BOM1 carga agua, NEBU_F
+    (en frio) la nebuliza PURGA_NEBU_S y se drena; luego sigue el ciclo
+    elegido. Una Limpieza manual (M8) justo despues de un M7 tambien
+    purga primero en frio, para no calentar el quimico en la pistola.
+    Una purga o un M8 completos quitan la purga pendiente.
+  - Nextion a 115200 baud (NEXTION_BAUD_ALTO = True): 12 veces mas
+    rapido que 9600, la page4 y los contadores se actualizan sin cola.
+    Si la pantalla no responde, regresar a False para descartar.
+  v8.7
+  - LED1-3 (transistores IRLZ44N, 12 V): prendidos con la maquina en
+    espera de uso (arranque, splash, menu, bloqueo, fin y aviso de
+    cancelado); se APAGAN durante todo el proceso (de elegir un ciclo
+    hasta terminar el guardado) y en el modo de reposo.
+  - Modo de reposo para ahorrar energia: tras REPOSO_MS en el splash sin
+    tocar se apagan los LEDs, la OLED y la Nextion (sleep=1). Al tocar la
+    pantalla (thup=1) la Nextion manda 0x87 y todo regresa al splash.
+  - Pin nuevo NEBU_F (nebulizador en frio) en GPIO15, PENDIENTE de
+    hardware: se crea apagado y todo_off() lo apaga, pero ningun ciclo
+    lo prende todavia.
   v8.6
   - HMI: boton btnCancel4 en page4 (manda "CANCEL", igual que page2).
     p4_cancelar() lo muestra en VALIDANDO/DOSIFICANDO/PRECALENTANDO y
@@ -56,7 +119,7 @@ RESUMEN DE CAMBIOS
     cuadro solo viaja por I2C la ventana del reloj (~3 ms) en lugar de la
     pantalla entera (~25 ms), y sin crear basura en memoria.
   - OLED opcional: si no responde al arrancar, el sistema sigue sin ella.
-    Se apaga sola tras OLED_REPOSO_MS en el splash (evita que se queme).
+    Se apaga sola tras REPOSO_MS en el splash (evita que se queme).
   - Loop sin basura: ya no se crean listas ni textos en cada vuelta (eso
     obliga al recolector de basura a pausar el programa de vez en cuando).
   - UART: jProgreso se manda maximo 10 veces/s (antes podia saturar los
@@ -138,15 +201,17 @@ import sh1106
 #   CH4 GPIO8  DREN      CH8 GPIO14 SERI/L    CH12 GPIO38 LED3
 #   NEX_TX GPIO17  NEX_RX GPIO18  OL_SCL GPIO1  OL_SDA GPIO2
 #   NIV_T1 GPIO40  NIV_T2 GPIO41  NIV_T3 GPIO42  NIV_TC GPIO12
-# Libres: 3, 10, 15, 16, 35-37, 45, 46, 47, 48 (3, 45, 46 = strapping,
-# 35-37 = PSRAM: no usarlos). 0 = BOOT, 19/20 = USB, 43/44 = Thonny.
+#   NEBU_F GPIO15 (nuevo, sin canal en la V5 todavia)
+# Libres: 10, 16, 47, 48. No usar: 0 (BOOT), 3/45/46 (strapping),
+# 19/20 (USB), 43/44 (Thonny), 35-37 (PSRAM).
 
 # --- Nextion (UART1) ------------------------------------------------
 UART_ID   = 1
 UART_TX   = 17          # NEX_TX: ESP TX -> RX de la Nextion (cruzado)
 UART_RX   = 18          # NEX_RX: ESP RX <- TX de la Nextion
 UART_BAUD = 9600        # velocidad de fabrica de la Nextion
-NEXTION_BAUD_ALTO = False   # True = sube a 115200 al arrancar (ver abajo)
+NEXTION_BAUD_ALTO = False    # sube a 115200 en cada arranque (la Nextion
+                            # arranca a 9600: ver nextion_iniciar)
 PROGRESO_MIN_MS = 100   # jProgreso maximo 10 veces por segundo
 P2_ICONO = None         # objname del Picture opcional de page2 (por
                         # ejemplo "pIcono"). None = no existe en el HMI.
@@ -159,9 +224,13 @@ OLED_FREQ = 400000      # si hay glitches con cable largo: 100000
 OLED_W, OLED_H = 128, 64
 OLED_FRAME_MS    = 120              # cuadro de animacion (~8 por segundo)
 PERIODO_ARENA_MS = 3000             # una vuelta del reloj (igual que v7)
-OLED_REPOSO_MS   = 10 * 60 * 1000   # splash sin tocar -> OLED se apaga
-                                    # (los OLED se queman con imagen fija)
-                                    # 0 = no apagar nunca
+REPOSO_MS        = 60 * 1000        # PENDIENTE (igual que thsp=60 del HMI) splash, menu o fin sin
+                                    # tocar -> reposo: LEDs, OLED y Nextion OFF
+                                    # (ahorro de energia y los OLED se
+                                    # queman con imagen fija)
+                                    # 0 = no entrar nunca a reposo
+NEXTION_DORMIR   = True             # False = en reposo la Nextion sigue
+                                    # prendida (solo LEDs y OLED OFF)
 
 # --- Servos del eje UV (PWM 50 Hz por 4N25, alimentacion 5 V) ------
 PIN_SERVO_A = 13        # CH7 SERD/R  (recibe +angulo)
@@ -183,7 +252,8 @@ BOMBAS = {
 }
 
 # --- Iluminacion / indicadores 12 V (LED1-3 por IRLZ44N) -----------
-# TODO definir para que es cada LED; por ahora quedan apagados.
+# Prendidos con la maquina en espera de uso; apagados durante el proceso
+# y en reposo (ver leds_on / leds_off).
 # Nota: en la DevKitC-1 v1.1 GPIO38 tambien maneja el LED RGB de la
 # tarjeta; puede parpadear cuando se use LED3.
 LEDS = {
@@ -191,6 +261,12 @@ LEDS = {
     "led2": 39,         # CH11
     "led3": 38,         # CH12
 }
+
+# --- Nebulizador en frio (NEBU_F) ----------------------------------
+# Lo usa M7. GPIO15 -> 4N25 nuevo (180 ohm, igual que CH1-CH12) -> driver
+# del nebulizador. PENDIENTE: modulo (voltaje, corriente) y su driver.
+PIN_NEBU_F    = 15      # libre en J1 -> opto 4N25 nuevo (CH13)
+NEBU_F_ACTIVO = 1       # PENDIENTE polaridad del driver
 
 # --- Sensores de nivel (conector J8) -------------------------------
 # En el esquematico cada linea NIV_x tiene 1 kOhm a GND (pull-down
@@ -256,10 +332,12 @@ TANQUES_UI = {
 #     saca 75-78 ml/min (~1.3 ml/s) -> 35 s de nebulizacion (el mismo
 #     valor de sus pruebas 1 a 1). Se cargan 45 ml.
 #   - M7 "Nebulizacion en frio" (antes "Prueba quimica"): la pistola
-#     caliente NO se prende (nebu_s = 0). Con el hardware actual solo
-#     dosifica con BOM3 y cuenta el tiempo de contacto. Cloro diluido
-#     pide >= 1 min mojado (CDC); H2O2 3 % segun etiqueta. 600 s cubre.
-#     Nunca alcohol ni cloro/HOCl en la pistola caliente.
+#     caliente NO se prende. BOM3 llena el tanque intermedio y NEBU_F
+#     (nebulizador en frio) inyecta nebu_s = 120 s; luego la camara se
+#     queda cerrada el resto del ciclo (8 min de contacto, 600 s en
+#     total) y al final se drena. Cloro diluido pide >= 1 min mojado
+#     (CDC); H2O2 3 % segun etiqueta. Nunca alcohol ni cloro/HOCl en la
+#     pistola caliente.
 #   - M8 "Limpieza manual" de la resistencia: enjuague interno con
 #     agua. BOM1 carga el vaso y la pistola lo nebuliza para arrastrar
 #     el residuo de la resistencia y la boquilla. nebu_s se deja un poco
@@ -275,9 +353,31 @@ MATERIALES = {
     "M4": ("Ceramica / Utensilios", "SALES", 600, "sales", 45, 35),  # PENDIENTE
     "M5": ("Billetera / Cuero",     "SALES", 600, "sales", 45, 35),  # PENDIENTE
     "M6": ("Cepillos / Plastico",   "SALES", 720, "sales", 45, 35),  # PENDIENTE
-    "M7": ("Nebulizacion en frio",  "QUIM",  600, "quim",  45, 0),   # PENDIENTE
+    "M7": ("Nebulizacion en frio",  "QUIM",  600, "quim",  45, 120), # PENDIENTE
     "M8": ("Limpieza resistencia",  "LIMPIEZA", 30, "agua", 45, 30), # PENDIENTE
 }
+
+# ── MODO PRUEBAS ──────────────────────────────────────────────────────
+# Mismo firmware, solo cambian los tiempos de ciclo para probar en la
+# placa. parasol_v8_pruebas.py = este archivo con MODO_PRUEBAS = True.
+# (ciclo_s, nebu_s). La pistola nunca pasa de 35 s (vaso de 45 ml, no
+# trabajar en seco). M7: 1 min con 12 s de NEBU_F (misma proporcion
+# 2 de 10 que el ciclo real).
+MODO_PRUEBAS = False
+TIEMPOS_PRUEBA = {
+    "M1": (20, 0),      # UV (+10 s de calentamiento = 30 s)
+    "M2": (35, 0),      # UV (+10 s = 45 s)
+    "M3": (50, 0),      # UV (+10 s = 1 min)
+    "M4": (30, 30),     # sales
+    "M5": (45, 35),     # sales
+    "M6": (60, 35),     # sales
+    "M7": (60, 12),     # nebulizacion en frio
+    "M8": (30, 30),     # limpieza (igual que el real)
+}
+if MODO_PRUEBAS:
+    for _k, (_c, _n) in TIEMPOS_PRUEBA.items():
+        _m = MATERIALES[_k]
+        MATERIALES[_k] = (_m[0], _m[1], _c, _m[3], _m[4], _n)
 
 # Textos de page2: (lblMaterial, lblMetodo). Los dos labels miden 100 px
 # con Arial 24; el ancho estimado va en el comentario (verificar en el
@@ -324,23 +424,30 @@ UV_CALENTAMIENTO_S          = 60          # PENDIENTE la lampara de
                                           # salida plena. Solo se suma en
                                           # la primera carga (ver
                                           # calcular_calentamiento_uv)
+if MODO_PRUEBAS:
+    UV_CALENTAMIENTO_S = 10       # pruebas: calentamiento corto (max 1 min)
 TIEMPO_VALIDACION_MS        = 1500        # PENDIENTE page4 "Validando"
 CEBADO_EXTRA_MS             = 3000        # PENDIENTE primera carga
 BLOQUEO_TIMEOUT_MS          = 60 * 1000   # PENDIENTE bote vacio -> splash
 TIEMPO_LISTO_MS             = 1500        # "Nivel recuperado" visible
 TIEMPO_ASEGURAR_MS          = 2000        # guardado sin niebla ni UV
-TIEMPO_AVISO_CANCEL_MS      = 2000        # "Cancelado" antes del splash
+TIEMPO_AVISO_CANCEL_MS      = 2000        # "Cancelado" antes del menu
 TIEMPO_ASENTAR_FRIO_MS      = 60 * 1000   # PENDIENTE medir con el
                                           # nebulizador en frio real (M7)
 DRENAR_DURANTE_ESPERA       = False       # True = el drenaje abre al
                                           # inicio del guardado (no
                                           # despues); la puerta se libera
                                           # igual hasta el final
-BOM3_AL_VASO                = True        # PENDIENTE: True si BOM3 (quim)
-                                          # descarga al vaso de la pistola.
-                                          # Activa la bandera
-                                          # vaso_con_quimico (ver M7/M8)
-TIEMPO_AVISO_VASO_MS        = 5000        # "Limpieza requerida" -> menu
+USOS_PARA_LIMPIEZA          = 3           # ciclos M4-M7 que nebulizaron
+                                          # -> el menu pide Limpieza
+                                          # manual (M8) y bloquea M4-M7
+TIEMPO_AVISO_LIMPIEZA_MS    = 3000        # "Limpieza requerida" -> menu
+# --- Purga obligatoria despues de M7 (quimico) -----------------------
+PURGA_ANTES_DE   = ("SALES", "LIMPIEZA")  # metodos que la obligan
+PURGA_AVISO_MS   = 3000                   # "Purga requerida" en page4
+PURGA_BOMBA_MS   = 1500                   # PENDIENTE BOM1 agua al tanque
+PURGA_NEBU_S     = 15                     # PENDIENTE NEBU_F con agua
+                                          # (menos que la limpieza)
 
 TIEMPO_PRECALENTAR_LARGO_MS   = 40 * 1000       # PENDIENTE
 TIEMPO_PRECALENTAR_CORTO_MS   = 15 * 1000       # PENDIENTE
@@ -386,21 +493,35 @@ class Salida:
 nebulizador = Salida(PIN_NEBULIZADOR, RELE_ACTIVO)
 rele_uv     = Salida(PIN_RELE_UV, RELE_ACTIVO)
 bombas      = {k: Salida(g, 1) for k, g in BOMBAS.items()}
-leds        = {k: Salida(g, 1) for k, g in LEDS.items()}   # TODO uso
+leds        = {k: Salida(g, 1) for k, g in LEDS.items()}
+nebu_f      = Salida(PIN_NEBU_F, NEBU_F_ACTIVO)
 nivel_camara = Pin(NIVEL_CAMARA[0], Pin.IN) \
     if NIVEL_CAMARA[0] is not None else None              # TODO uso
 
 # Todo lo electrico en una tupla: recorrer una tupla no crea objetos
 # nuevos (recorrer dict.values() crea uno cada vez).
-_ELECTRICOS = (nebulizador, rele_uv) + tuple(bombas.values()) + \
-    tuple(leds.values())
+_ELECTRICOS = (nebulizador, rele_uv, nebu_f) + tuple(bombas.values())
+_LEDS = tuple(leds.values())
 
 
 def todo_off():
-    """ACCION: paro de todos los actuadores electricos (rele UV,
-    nebulizador, bombas y LEDs). No mueve los servos."""
+    """ACCION: paro de todos los actuadores de proceso (rele UV,
+    nebulizador, nebulizador en frio y bombas). No mueve los servos ni
+    toca los LEDs (los manejan leds_on / leds_off segun la etapa)."""
     for s in _ELECTRICOS:
         s.off()
+
+
+def leds_on():
+    """ACCION: prende LED1-3 (maquina en espera de uso)."""
+    for l in _LEDS:
+        l.on()
+
+
+def leds_off():
+    """ACCION: apaga LED1-3 (proceso en marcha o reposo)."""
+    for l in _LEDS:
+        l.off()
 
 
 def puerta_bloquear():
@@ -475,7 +596,8 @@ class ServoSimple:
     def __init__(self, nombre, cfg):
         gpio, self.pos, self.soltar_ms = cfg
         self.nombre = nombre
-        self.pwm = PWM(Pin(gpio), freq=50) if gpio is not None else None
+        self.pwm = PWM(Pin(gpio), freq=50, duty_u16=0) \
+            if gpio is not None else None     # sin pulso hasta el 1er ir()
         self.actual = None
         self._t_soltar = None
 
@@ -614,8 +736,11 @@ uart = UART(UART_ID, baudrate=UART_BAUD, tx=UART_TX, rx=UART_RX,
 TERM = b'\xff\xff\xff'               # fin de comando Nextion
 _cache = {}                          # ultimo valor enviado por componente
 _rx = b''                            # buffer de recepcion
-COMANDOS = [b'CANCEL'] + [k.encode() for k in MATERIALES] + [b'W']
-_CMD_TXT = {c: c.decode() for c in COMANDOS}   # bytes -> str ya hecho
+DESPERTO = b'\x87\xff\xff\xff'     # la Nextion desperto por toque
+COMANDOS = [b'CANCEL'] + [k.encode() for k in MATERIALES] + [b'W', DESPERTO]
+_CMD_TXT = {c: c.decode() for c in COMANDOS if c != DESPERTO}
+_CMD_TXT[DESPERTO] = "WAKE"          # bytes -> str ya hecho
+_nx_dormida = False                  # Nextion en sleep=1
 _NADA = ()                           # "sin comandos" sin crear nada
 _t_prog = 0
 _P2_ICONO_PIC = P2_ICONO + ".pic" if P2_ICONO else None   # clave fija
@@ -630,9 +755,25 @@ def nextion_cmd(cmd):
 
 def ir_pagina(n):
     """UART: cambia de pagina. Al cambiar, la Nextion recarga los valores
-    del editor, por eso se borra la cache."""
+    del editor, por eso se borra la cache. Si estaba dormida, primero la
+    despierta."""
+    global _nx_dormida
+    if _nx_dormida:
+        nextion_cmd("sleep=0")
+        _nx_dormida = False
     _cache.clear()
     nextion_cmd("page %d" % n)
+
+
+def nextion_dormir():
+    """UART: apaga la pantalla (sleep=1). thup=1 = despierta al tocarla y
+    manda 0x87 FF FF FF (el toque que la despierta no aprieta botones)."""
+    global _nx_dormida
+    if not NEXTION_DORMIR or _nx_dormida:
+        return
+    nextion_cmd("thup=1")
+    nextion_cmd("sleep=1")
+    _nx_dormida = True
 
 
 def set_texto(comp, txt):
@@ -726,7 +867,14 @@ def nextion_iniciar():
         nextion_cmd("baud=115200")
         time.sleep_ms(100)
     flush_uart()
+    nextion_cmd("sleep=0")     # por si el RESET la agarro dormida
     nextion_cmd("bkcmd=0")
+    nextion_cmd("thsp=0")      # el HMI trae thsp=60 en page0: se apaga la
+                               # auto-suspension para que la Nextion no se
+                               # duerma a media cuenta ni deje los LEDs
+                               # prendidos con la pantalla negra. El reposo
+                               # lo decide el ESP (REPOSO_MS) y lo sigue
+                               # todo junto: pantalla, LEDs y OLED.
 
 
 def formatear_tiempo(s):
@@ -742,14 +890,14 @@ _CHECKS_TANQUES = tuple((flotadores[k], comp)
 _t_checks = 0
 
 
-def _check(comp, ok, txt_ok="OK", txt_mal="VACIO"):
+def _check(comp, ok, txt_ok="OK", txt_mal="VACIO", color_mal=ROJO):
     """UART: un renglon de 'Validaciones'. None = gris '--'."""
     if ok is None:
         set_texto(comp, "--")
         set_num(_PCO[comp], GRIS)
     else:
         set_texto(comp, txt_ok if ok else txt_mal)
-        set_num(_PCO[comp], VERDE if ok else ROJO)
+        set_num(_PCO[comp], VERDE if ok else color_mal)
 
 
 def p4(titulo, detalle, contador="", pct=None):
@@ -766,7 +914,10 @@ def p4_checks():
     viaja lo que cambio). Resistencia LISTA si la pistola ya trabajo en
     esta corrida o si la tabla de precalentamiento dice que sigue
     caliente."""
-    _check("tChkPuerta", None)                 # TODO sensor de puerta
+    # Sin sensor de puerta: se muestra lo que se le mando al servo del
+    # seguro (no hay retroalimentacion de posicion).
+    _check("tChkPuerta", servo_puerta.actual == "BLOQUEADA", "OK",
+           "LIBRE", AMBAR)
     for f, comp in _CHECKS_TANQUES:
         _check(comp, f.estado)
     if estado != "PRECALENTANDO" and \
@@ -1195,14 +1346,18 @@ def oled_tick(ahora, pct=0, seg=0):
 # se usa como piso minimo del tiempo sin uso (no sabe cuanto duro el
 # apagon, solo el ultimo multiplo de 5 que alcanzo a escribir).
 # Ademas:
-#   /parasol_vaso.txt   "1" = el vaso tiene residuo de quimico (M7)
+#   /parasol_usos.txt   usos del tanque desde la ultima limpieza (M8)
+#   /parasol_purga.txt  "1" = quedo quimico de un M7 (purga pendiente)
 #   /parasol_activo.txt existe = habia bomba o pistola trabajando (si
 #                       se va la luz, al arrancar se asegura la camara)
+#   /parasol_contadores.txt "completados,cancelados"
 # ═════════════════════════════════════════════════════════════════════
 
 ARCHIVO_ESTADO      = "/parasol_estado.txt"
-ARCHIVO_VASO        = "/parasol_vaso.txt"
+ARCHIVO_USOS        = "/parasol_usos.txt"
+ARCHIVO_PURGA       = "/parasol_purga.txt"
 ARCHIVO_ACTIVO      = "/parasol_activo.txt"
+ARCHIVO_CONTADORES  = "/parasol_contadores.txt"
 INTERVALO_BUCKET_MS = 5 * 60 * 1000
 MAX_BUCKETS         = INTERVALO_RECALENTAR_LARGO_MS // INTERVALO_BUCKET_MS
 
@@ -1260,30 +1415,77 @@ def marcar_interaccion():
     _escribir_bucket(0)
 
 
-vaso_con_quimico = False      # se lee de flash en el arranque
+usos_sin_limpieza = 0         # se lee de flash en el arranque
 _activo = False               # ya se escribio ARCHIVO_ACTIVO en esta corrida
 
 
-def _leer_vaso():
+def _leer_usos():
     try:
-        with open(ARCHIVO_VASO) as f:
+        with open(ARCHIVO_USOS) as f:
+            return int(f.read().strip())
+    except (OSError, ValueError):
+        return 0
+
+
+def set_usos(n):
+    """FLASH: usos del tanque desde la ultima limpieza (solo si cambia)."""
+    global usos_sin_limpieza
+    if n == usos_sin_limpieza:
+        return
+    usos_sin_limpieza = n
+    print("[USOS] %d de %d para limpieza" % (n, USOS_PARA_LIMPIEZA))
+    try:
+        with open(ARCHIVO_USOS, "w") as f:
+            f.write(str(n))
+    except OSError as e:
+        print("[FLASH]", e)
+
+
+purga_pendiente = False       # se lee de flash en el arranque
+
+
+def _leer_purga():
+    try:
+        with open(ARCHIVO_PURGA) as f:
             return f.read().strip() == "1"
     except OSError:
         return False
 
 
-def set_vaso(v):
-    """FLASH: bandera vaso_con_quimico (solo escribe si cambia)."""
-    global vaso_con_quimico
-    if v == vaso_con_quimico:
+def set_purga(v):
+    """FLASH: purga pendiente despues de un M7 (solo si cambia)."""
+    global purga_pendiente
+    if v == purga_pendiente:
         return
-    vaso_con_quimico = v
-    print("[VASO] con quimico" if v else "[VASO] limpio")
+    purga_pendiente = v
+    print("[PURGA] pendiente" if v else "[PURGA] hecha")
     try:
-        with open(ARCHIVO_VASO, "w") as f:
+        with open(ARCHIVO_PURGA, "w") as f:
             f.write("1" if v else "0")
     except OSError as e:
         print("[FLASH]", e)
+
+
+def guardar_contadores():
+    """FLASH: ciclos completados y cancelados (al final de cada ciclo y
+    antes de dormir)."""
+    try:
+        with open(ARCHIVO_CONTADORES, "w") as f:
+            f.write("%d,%d" % (control["ciclos_completados"],
+                               control["ciclos_cancelados"]))
+    except OSError as e:
+        print("[FLASH]", e)
+
+
+def leer_contadores():
+    """FLASH: recupera los contadores al arrancar."""
+    try:
+        with open(ARCHIVO_CONTADORES) as f:
+            a, b = f.read().strip().split(",")
+        control["ciclos_completados"] = int(a)
+        control["ciclos_cancelados"] = int(b)
+    except (OSError, ValueError):
+        pass
 
 
 def marcar_activo():
@@ -1353,10 +1555,14 @@ def calcular_calentamiento_uv():
 # BOOT -> SPLASH -> MENU -> [VALIDANDO -> DOSIFICANDO -> PRECALENTANDO]
 #      -> CICLO -> GUARDANDO -> FINALIZADO
 # Limpieza manual (M8): mismo flujo de liquido, con el bote de agua.
-# BLOQUEO: desde SPLASH/MENU/FINALIZADO (3 botes vacios), desde
-# VALIDANDO/DOSIFICANDO (falta el bote del material) o al elegir M4-M6
-# con el vaso sucio de quimico ("VASO", regresa al menu).
-# CANCEL / ERROR: ... -> GUARDANDO -> AVISO_CANCEL -> SPLASH
+# BLOQUEO: desde SPLASH/MENU/FINALIZADO (3 botes vacios) o desde
+# VALIDANDO/DOSIFICANDO (falta el bote del material).
+# CANCEL / ERROR: ... -> GUARDANDO -> AVISO_CANCEL -> MENU
+# 3 usos sin limpieza + M4-M7: MENU -> AVISO_LIMPIEZA -> MENU (solo M8/UV)
+# REPOSO: SPLASH, MENU o FINALIZADO sin tocar REPOSO_MS -> guarda en
+#   flash; LEDs/OLED/Nextion OFF; un toque regresa al SPLASH.
+#   LEDs: siguen a la Nextion (ON despierta, OFF dormida), OFF en el
+#   proceso y en "Completado" hasta que el usuario toca (-> SPLASH).
 # Pagina Nextion por estado:
 #   SPLASH=page0  MENU=page1  CICLO=page2  FINALIZADO=page3
 #   BOOT, VALIDANDO, DOSIFICANDO, PRECALENTANDO, BLOQUEO, GUARDANDO,
@@ -1371,6 +1577,7 @@ nom_corto = ""      # nombre corto del material (cabecera OLED)
 limpieza = False    # True = la corrida actual es la limpieza manual (M8)
 bloqueo = None      # "GLOBAL" o nombre del bote que falta
 t_listo = None      # momento en que se recupero el nivel en BLOQUEO
+en_reposo = False   # SPLASH en ahorro de energia (LEDs/OLED/Nextion OFF)
 guardado_motivo = None   # "FIN", "CANCEL" o "ERROR"
 titulo_guardado = ""     # titulo de page4 durante el guardado
 cab_guardado = ""        # cabecera OLED durante el guardado
@@ -1382,22 +1589,27 @@ ciclo_total = 1     # segundos totales del ciclo (para el %)
 ciclo_calent = 0    # segundos de calentamiento UV dentro del ciclo
 drenar_pendiente = False   # al terminar la espera de GUARDANDO, drenar
 drenando = False           # drenaje abierto en este momento
+nebu_act = nebulizador     # nebulizador del ciclo: pistola o NEBU_F
 # Lo que DE VERDAD paso en esta corrida (decide el guardado):
 uso_nebu = False     # la pistola se prendio -> esperar que baje la niebla
 uso_liquido = False  # la bomba cargo liquido -> drenar al final
 resist_usada = False # la pistola trabajo en el ciclo -> reinicia el
                      # reloj de precalentamiento al terminar
 t_uv_on = None       # momento en que se prendio la lampara UV
+en_purga = False     # corriendo la purga obligatoria (antes del ciclo)
+purga_fase = 0       # 0 aviso, 1 carga agua, 2 NEBU_F, 3 drenaje
 
 _ESPERA = ("SPLASH", "MENU", "FINALIZADO")
 _PAGE4 = ("VALIDANDO", "DOSIFICANDO", "PRECALENTANDO", "BLOQUEO",
-          "GUARDANDO", "AVISO_CANCEL")
-_ACTIVOS = ("VALIDANDO", "DOSIFICANDO", "PRECALENTANDO", "CICLO")
+          "GUARDANDO", "AVISO_CANCEL", "PURGA", "AVISO_LIMPIEZA")
+_ACTIVOS = ("VALIDANDO", "DOSIFICANDO", "PRECALENTANDO", "CICLO",
+            "PURGA")
 
 
 def _entrar(nuevo, duracion=0):
-    global estado, t0, dur
+    global estado, t0, dur, en_reposo
     estado, t0, dur = nuevo, time.ticks_ms(), duracion
+    en_reposo = False                    # cualquier etapa nueva = despierto
     print("[ESTADO]", nuevo)
 
 
@@ -1416,12 +1628,16 @@ def _pct():
 
 def iniciar_splash():
     """ETAPA SPLASH (page0): todo apagado, puerta libre, espera 'W'."""
-    global limpieza, _errores_seguidos
+    global limpieza, _errores_seguidos, en_reposo
     limpieza = False
     _errores_seguidos = 0
+    en_reposo = False
     todo_off()
+    leds_on()                              # ACCION LEDs: en espera de uso
     puerta_desbloquear()
     ir_pagina(0)
+    nextion_cmd("thsp=0")                  # UART: el postinit de page0
+                                           # pone thsp=60 otra vez
     oled_splash()
     flush_uart()
     _entrar("SPLASH")
@@ -1429,9 +1645,35 @@ def iniciar_splash():
                         # a media rampa de servos
 
 
+def entrar_reposo():
+    """ETAPA REPOSO (dentro de SPLASH, MENU o FINALIZADO): ahorro de
+    energia. FLASH guarda contadores y tiempo sin uso; ACCION LEDs OFF
+    (siguen a la Nextion); I2C OLED OFF; UART Nextion sleep=1. El ESP32
+    sigue despierto para leer el toque que la despierta."""
+    global en_reposo
+    en_reposo = True
+    guardar_contadores()                   # FLASH: cuenta de ciclos
+    _escribir_bucket(_bucket_actual())     # FLASH: tiempo sin uso
+    leds_off()
+    oled_reposo()
+    nextion_dormir()
+    print("[REPOSO] LEDs, OLED y Nextion apagados (%d completados, "
+          "%d cancelados)" % (control["ciclos_completados"],
+                              control["ciclos_cancelados"]))
+
+
 def iniciar_menu():
-    """ETAPA MENU (page1): espera 'M1'..'M8'."""
+    """ETAPA MENU (page1): espera 'M1'..'M8'. ACCION LEDs ON. Si ya toca
+    limpieza, UART cambia lblAviso (con 3 usos M4-M7 quedan bloqueados
+    hasta el M8)."""
+    leds_on()
     ir_pagina(1)
+    if purga_pendiente:                    # despues de un M7
+        set_texto("lblAviso", "Se recomienda limpieza")
+        set_num("lblAviso.pco", AMBAR)
+    elif usos_sin_limpieza >= USOS_PARA_LIMPIEZA:
+        set_texto("lblAviso", "Haz la Limpieza manual")
+        set_num("lblAviso.pco", AMBAR)
     oled_menu()
     flush_uart()
     _entrar("MENU")
@@ -1439,22 +1681,18 @@ def iniciar_menu():
 
 
 def entrar_bloqueo(motivo):
-    """ETAPA BLOQUEO (page4): falta liquido o el vaso tiene quimico. Apaga
-    todo y libera la puerta para que puedan rellenar.
-    motivo = 'GLOBAL', 'VASO' o nombre del bote."""
+    """ETAPA BLOQUEO (page4): falta liquido. Apaga todo y libera la puerta
+    para que puedan rellenar. motivo = 'GLOBAL' o nombre del bote."""
     global bloqueo, t_listo
-    if estado in ("VALIDANDO", "DOSIFICANDO"):
-        _registrar_vaso()                  # pudo quedar quimico a medias
+    if estado in ("VALIDANDO", "DOSIFICANDO", "PURGA"):
         borrar_activo()                    # la bomba ya se apago
     bloqueo, t_listo = motivo, None
     todo_off()
+    leds_on()                              # ACCION LEDs: rellenando botes
     puerta_desbloquear()
     ir_pagina(4)
     p4_cancelar(True)                      # UART: boton Cancelar visible
-    if motivo == "VASO":
-        p4("Limpieza requerida", "Haz una Limpieza manual", "!", 0)
-        oled_bloqueo("Vaso con", "quimico")
-    elif motivo == "GLOBAL":
+    if motivo == "GLOBAL":
         p4("Botes vacios", "Rellena al menos un bote para continuar", "!", 0)
         oled_bloqueo("Botes vacios", "Rellena uno")
     else:
@@ -1471,15 +1709,21 @@ def seleccionar(clave):
     limpieza M8, que usa el bote de agua) pasan primero por VALIDANDO
     (page4)."""
     global sel, nom_corto, uso_nebu, uso_liquido, t_uv_on, limpieza
-    global resist_usada
+    global resist_usada, en_purga
+    en_purga = False
     sel = clave
     uso_nebu = uso_liquido = resist_usada = False
     t_uv_on = None
     nombre, metodo, _, tanque, _, _ = MATERIALES[clave]
     nom_corto = TEXTOS_P2[clave][0]
     limpieza = metodo == "LIMPIEZA"
-    if vaso_con_quimico and metodo == "SALES":
-        entrar_bloqueo("VASO")             # no calentar residuo quimico
+    if usos_sin_limpieza >= USOS_PARA_LIMPIEZA and \
+            metodo in ("SALES", "QUIM"):
+        iniciar_aviso_limpieza()           # 3 usos: primero el M8
+        return
+    leds_off()                             # ACCION LEDs OFF: proceso
+    if purga_pendiente and metodo in PURGA_ANTES_DE:
+        iniciar_purga()                    # quedo quimico de un M7
         return
     if tanque is None:
         iniciar_ciclo()
@@ -1492,6 +1736,58 @@ def seleccionar(clave):
     p4_checks()
     oled_proceso(nom_corto, "Validando", "niveles...")
     _entrar("VALIDANDO", TIEMPO_VALIDACION_MS)
+
+
+def iniciar_purga():
+    """ETAPA PURGA (page4, con Cancelar): quedo quimico de un M7 en el
+    tanque intermedio y se eligio un ciclo de PURGA_ANTES_DE sin hacer la
+    Limpieza manual. Fase 0: aviso. Las demas las hace purga_siguiente()."""
+    global en_purga, purga_fase
+    en_purga, purga_fase = True, 0
+    todo_off()
+    puerta_bloquear()
+    servo_dren.ir("CERRADO")
+    ir_pagina(4)
+    p4_cancelar(True)                      # UART: boton Cancelar visible
+    p4("Purga requerida", "Quedo quimico del ultimo ciclo", "", 0)
+    set_num("tContador.pco", AMBAR)
+    oled_proceso("PURGA", "Quimico en", "el tanque...")
+    _entrar("PURGA", PURGA_AVISO_MS)
+    p4_checks()
+
+
+def purga_siguiente():
+    """Avanza la purga: 1 ACCION BOM1 agua ON -> 2 ACCION NEBU_F ON (frio)
+    -> 3 ACCION drenaje abierto -> fin: drenaje cerrado, quita la purga
+    pendiente y sigue con el ciclo elegido (sel)."""
+    global purga_fase, uso_liquido, en_purga
+    purga_fase += 1
+    if purga_fase == 1:
+        extra = 0 if flotadores["agua"].cebado else CEBADO_EXTRA_MS
+        bombas["agua"].on()                # ACCION BOM1 ON
+        uso_liquido = True                 # drenar si cancelan
+        marcar_activo()                    # FLASH: por si se va la luz
+        p4("Purga", "Cargando agua...", "", 0)
+        oled_proceso("PURGA", "Cargando", "agua...")
+        _entrar("PURGA", PURGA_BOMBA_MS + extra)
+    elif purga_fase == 2:
+        bombas["agua"].off()               # ACCION BOM1 OFF
+        flotadores["agua"].cebado = True
+        nebu_f.on()                        # ACCION NEBU_F ON (frio)
+        p4("Purga", "Purgando en frio con agua...", "", 0)
+        oled_proceso("PURGA", "Purgando", "en frio...")
+        _entrar("PURGA", PURGA_NEBU_S * 1000)
+    elif purga_fase == 3:
+        nebu_f.off()                       # ACCION NEBU_F OFF
+        servo_dren.ir("ABIERTO")           # ACCION drenaje abierto
+        p4("Purga", "Drenando camara...", "", 0)
+        oled_proceso("PURGA", "Drenando", "camara...")
+        _entrar("PURGA", TIEMPO_DRENADO_MS)
+    else:
+        servo_dren.ir("CERRADO")           # ACCION drenaje cerrado
+        set_purga(False)                   # FLASH: tanque purgado
+        en_purga = False
+        seleccionar(sel)                   # sigue el ciclo elegido
 
 
 def iniciar_dosificacion():
@@ -1517,8 +1813,9 @@ def iniciar_precalentamiento_o_ciclo():
     """ETAPA PRECALENTANDO (page4): ACCION pistola ON segun la tabla de
     precalentamiento. Si no hace falta, salta directo al ciclo."""
     global uso_nebu
-    nebu_s = MATERIALES[sel][5]
-    precal = calcular_precalentamiento() if nebu_s else 0
+    metodo, nebu_s = MATERIALES[sel][1], MATERIALES[sel][5]
+    precal = calcular_precalentamiento() \
+        if nebu_s and metodo != "QUIM" else 0      # el frio no calienta
     if precal:
         nebulizador.on()
         uso_nebu = True
@@ -1545,10 +1842,10 @@ def iniciar_ciclo():
     UV       -> ACCION eje a desplegado (-80) + rele UV ON todo el ciclo
                 (exposicion + calentamiento solo si es la primera carga).
     SALES    -> ACCION pistola ON nebu_s segundos, luego tiempo de contacto.
-    QUIM     -> solo tiempo de contacto (ya se dosifico en frio).
+    QUIM     -> ACCION NEBU_F ON nebu_s (2 min), luego cerrado el resto.
     LIMPIEZA -> ACCION pistola ON nebu_s segundos con agua (enjuague)."""
     global ciclo_restante, t_seg, nebu_fin, ciclo_total, ciclo_calent
-    global t_uv_on, uso_nebu, resist_usada
+    global t_uv_on, uso_nebu, resist_usada, nebu_act
     nombre, metodo, ciclo_s, _, _, nebu_s = MATERIALES[sel]
     puerta_bloquear()
     servo_dren.ir("CERRADO")
@@ -1562,10 +1859,14 @@ def iniciar_ciclo():
         rele_uv.on()
         t_uv_on = t_seg
     elif nebu_s:
-        nebulizador.on()
-        uso_nebu = True
-        resist_usada = True                # ya caliente (precalento o
+        if metodo == "QUIM":
+            nebu_act = nebu_f              # ACCION NEBU_F ON (frio)
+        else:
+            nebu_act = nebulizador         # ACCION pistola ON
+            resist_usada = True            # ya caliente (precalento o
                                            # se uso hace poco)
+        nebu_act.on()
+        uso_nebu = True
         marcar_activo()                    # FLASH: por si se va la luz
         nebu_fin = time.ticks_add(t_seg, nebu_s * 1000)
     mat_txt, metodo_txt = TEXTOS_P2[sel]
@@ -1580,21 +1881,14 @@ def iniciar_ciclo():
     _entrar("CICLO")
 
 
-def _registrar_vaso():
-    """Si se cargo quimico (M7) y BOM3 descarga al vaso de la pistola,
-    marca el vaso como sucio (se limpia con un M8 completo)."""
-    if BOM3_AL_VASO and uso_liquido and sel and \
-            MATERIALES[sel][1] == "QUIM":
-        set_vaso(True)
-
-
 def iniciar_guardado(motivo):
     """ETAPA GUARDANDO (page4): ACCION todo OFF, puerta sigue bloqueada,
     boton Cancelar oculto. motivo = 'FIN', 'CANCEL' o 'ERROR'. Decide
     segun lo que DE VERDAD paso:
     UV              -> eje regresa a guardado (35), TIEMPO_GUARDAR_EJE_MS.
     pistola usada   -> espera a que deje de gotear y baje la niebla.
-    M7 con liquido  -> TIEMPO_ASENTAR_FRIO_MS (niebla en frio).
+    M7 terminado    -> drena ya (ya estuvo cerrado el contacto).
+    M7 cancelado    -> TIEMPO_ASENTAR_FRIO_MS (niebla en frio).
     nada de eso     -> TIEMPO_ASEGURAR_MS.
     liquido cargado -> despues abre el drenaje TIEMPO_DRENADO_MS (o
                        durante la espera si DRENAR_DURANTE_ESPERA)."""
@@ -1604,7 +1898,6 @@ def iniciar_guardado(motivo):
     drenando = False
     todo_off()
     puerta_bloquear()
-    _registrar_vaso()
     metodo = MATERIALES[sel][1] if sel else "UV"
     if motivo == "CANCEL":
         titulo_guardado, cab_guardado = "Cancelando", "CANCELADO"
@@ -1627,14 +1920,20 @@ def iniciar_guardado(motivo):
         p4(tit, "Guardando foco UV...", "", 0)
         oled_proceso(cab, "Guardando", "foco UV...")
         espera = TIEMPO_GUARDAR_EJE_MS
+    elif metodo == "QUIM" and motivo == "FIN":
+        # Ya estuvo cerrada el tiempo de contacto (8 min): drenar ya.
+        p4(tit, "Asegurando actuadores...", "", 0)
+        oled_proceso(cab, "Asegurando", "actuadores...")
+        espera = TIEMPO_ASEGURAR_MS
+    elif metodo == "QUIM" and (uso_nebu or uso_liquido):
+        # Cancelado a media inyeccion: esperar que baje la niebla fria.
+        p4(tit, "Esperando que baje la niebla...", "", 0)
+        oled_proceso(cab, "Asentando", "niebla...")
+        espera = TIEMPO_ASENTAR_FRIO_MS
     elif uso_nebu:
         p4(tit, "Esperando que baje la niebla...", "", 0)
         oled_proceso(cab, "Asentando", "niebla...")
         espera = max(TIEMPO_ENFRIAMIENTO_NEB_MS, TIEMPO_ASENTAR_NIEBLA_MS)
-    elif metodo == "QUIM" and uso_liquido:
-        p4(tit, "Esperando que baje la niebla...", "", 0)
-        oled_proceso(cab, "Asentando", "niebla...")
-        espera = TIEMPO_ASENTAR_FRIO_MS
     else:
         p4(tit, "Asegurando actuadores...", "", 0)
         oled_proceso(cab, "Asegurando", "actuadores...")
@@ -1654,17 +1953,26 @@ def iniciar_guardado(motivo):
 def finalizar():
     """ETAPA FINALIZADO (page3) o AVISO_CANCEL si fue CANCEL/ERROR. Aqui
     se libera la puerta. El reloj de precalentamiento solo se reinicia si
-    la pistola de verdad trabajo (resist_usada). Un M8 completo deja el
-    vaso limpio."""
+    la pistola de verdad trabajo (resist_usada). Cada ciclo M4-M7 que
+    nebulizo suma un uso; un M8 completo regresa los usos a 0."""
     global limpieza
     if resist_usada:
         marcar_interaccion()
+    metodo = MATERIALES[sel][1] if sel else "UV"
+    if uso_nebu and not en_purga and metodo in ("SALES", "QUIM"):
+        set_usos(usos_sin_limpieza + 1)    # FLASH: uso del tanque
+    if metodo == "QUIM" and uso_liquido and not en_purga:
+        set_purga(True)                    # FLASH: quedo quimico
     borrar_activo()                        # FLASH: camara ya segura
     puerta_desbloquear()
     if guardado_motivo == "FIN":
         if limpieza:
-            set_vaso(False)                # FLASH: vaso enjuagado
+            set_usos(0)                    # FLASH: tanque enjuagado
+            set_purga(False)
         control["ciclos_completados"] += 1
+        guardar_contadores()               # FLASH
+        leds_off()                         # ACCION LEDs OFF hasta que
+                                           # el usuario toque page3
         ir_pagina(3)
         if limpieza:
             oled_completado("Limpieza", "terminada")
@@ -1679,12 +1987,15 @@ def finalizar():
         gc.collect()
     else:
         control["ciclos_cancelados"] += 1
+        guardar_contadores()               # FLASH
         iniciar_aviso_cancel()
 
 
 def iniciar_aviso_cancel():
     """ETAPA AVISO_CANCEL (page4, sigue sin boton): la puerta ya esta
-    libre. TIEMPO_AVISO_CANCEL_MS y luego splash."""
+    libre. TIEMPO_AVISO_CANCEL_MS y luego menu."""
+    leds_off()                             # ACCION LEDs: los prende
+                                           # el menu
     if guardado_motivo == "ERROR":
         p4("Detenido por error", "Ya puedes abrir la puerta", "OK", 100)
     else:
@@ -1692,6 +2003,23 @@ def iniciar_aviso_cancel():
     set_num("tContador.pco", VERDE)
     oled_proceso(cab_guardado, "Puerta", "liberada")
     _entrar("AVISO_CANCEL", TIEMPO_AVISO_CANCEL_MS)
+    p4_checks()                            # UART: Puerta -> LIBRE
+
+
+def iniciar_aviso_limpieza():
+    """ETAPA AVISO_LIMPIEZA (page4, sin boton): ya van USOS_PARA_LIMPIEZA
+    ciclos sin limpieza y se eligio M4-M7. No se carga ni calienta nada y
+    la puerta sigue libre. TIEMPO_AVISO_LIMPIEZA_MS y regresa al menu:
+    solo pasan el M8 (Limpieza manual) y los UV."""
+    leds_on()                              # ACCION LEDs: no hay proceso
+    ir_pagina(4)
+    p4_cancelar(False)                     # UART: aviso corto, sin boton
+    p4("Limpieza requerida", "Haz la Limpieza manual (M8) para continuar",
+       "!", 100)
+    set_num("tContador.pco", AMBAR)
+    oled_bloqueo("Limpieza", "requerida")
+    _entrar("AVISO_LIMPIEZA", TIEMPO_AVISO_LIMPIEZA_MS)
+    p4_checks()
 
 
 def secuencia_segura(titulo, detalle, cab):
@@ -1700,6 +2028,7 @@ def secuencia_segura(titulo, detalle, cab):
     TIEMPO_ASENTAR_NIEBLA_MS, drenaje abierto TIEMPO_DRENADO_MS y drenaje
     cerrado. No lee la Nextion (no se puede cancelar)."""
     todo_off()
+    leds_off()
     puerta_bloquear()
     eje_uv.ir_a(ANGULO_GUARDADO)
     servo_dren.ir("CERRADO")
@@ -1742,15 +2071,20 @@ def tick_estado(ahora, cmds):
         if BLOQUEAR_TODO_SI_TODOS_VACIOS and vacios:
             entrar_bloqueo("GLOBAL")
             return
+        if en_reposo:                          # dormida: cualquier toque
+            if cmds:                           # (0x87 o un boton) la
+                iniciar_splash()               # despierta en el splash
+            return
+        if REPOSO_MS and _transcurrido() >= REPOSO_MS:
+            entrar_reposo()                    # sin tocar REPOSO_MS
+            return
         if estado == "SPLASH":
             if "W" in cmds:
                 iniciar_menu()
                 return
-            if OLED_REPOSO_MS and _transcurrido() >= OLED_REPOSO_MS:
-                oled_reposo()
-        elif estado == "FINALIZADO":
+        elif estado == "FINALIZADO":           # sin tiempo: espera el toque
             if "W" in cmds:
-                iniciar_splash()
+                iniciar_splash()               # LEDs ON + splash
                 return
         else:
             for c in cmds:
@@ -1762,13 +2096,6 @@ def tick_estado(ahora, cmds):
 
     # BLOQUEO: espera a que regrese el nivel, CANCEL o timeout
     if estado == "BLOQUEO":
-        if bloqueo == "VASO":                  # aviso: regresa al menu
-            if "CANCEL" in cmds or \
-                    _transcurrido() >= TIEMPO_AVISO_VASO_MS:
-                iniciar_menu()
-            else:
-                oled_tick(ahora)
-            return
         if time.ticks_diff(ahora, _t_checks) >= 1000:
             _t_checks = ahora               # 1 vez/s (la resistencia se
             p4_checks()                     # enfria con el tiempo)
@@ -1785,9 +2112,13 @@ def tick_estado(ahora, cmds):
                 iniciar_splash()
             else:
                 iniciar_menu()
-        elif "CANCEL" in cmds or (bloqueo != "GLOBAL" and
-                                  _transcurrido() >= BLOQUEO_TIMEOUT_MS):
-            iniciar_splash()
+        elif "CANCEL" in cmds:
+            if bloqueo == "GLOBAL":
+                iniciar_splash()               # 3 botes vacios: splash
+            else:
+                iniciar_menu()                 # cancelar -> menu
+        elif bloqueo != "GLOBAL" and _transcurrido() >= BLOQUEO_TIMEOUT_MS:
+            iniciar_splash()                   # nadie relleno: splash
         else:
             oled_tick(ahora)
         return
@@ -1831,7 +2162,7 @@ def tick_estado(ahora, cmds):
 
     elif estado == "CICLO":
         if nebu_fin is not None and time.ticks_diff(ahora, nebu_fin) >= 0:
-            nebulizador.off()                  # ACCION pistola OFF
+            nebu_act.off()                     # ACCION nebulizador OFF
             nebu_fin = None
             print("[CICLO] Nebulizacion terminada, tiempo de contacto")
             oled_fase(_fase_ciclo())
@@ -1865,31 +2196,51 @@ def tick_estado(ahora, cmds):
                     drenando = False
                 finalizar()
 
+    elif estado == "PURGA":
+        p, s = _pct(), _restante_s()
+        set_segundos("tContador", s)
+        set_progreso(p)
+        oled_tick(ahora, p, s)
+        if purga_fase == 1 and not flotadores["agua"].ok():
+            bombas["agua"].off()               # sin agua: bloqueo
+            entrar_bloqueo("agua")
+        elif _transcurrido() >= dur:
+            purga_siguiente()
+
+    elif estado == "AVISO_LIMPIEZA":           # sin Cancelar: solo espera
+        oled_tick(ahora)
+        if _transcurrido() >= dur:
+            iniciar_menu()                     # sigue bloqueado hasta el M8
+
     elif estado == "AVISO_CANCEL":             # CANCEL ya no hace nada
         oled_tick(ahora, 100, 0)
         if _transcurrido() >= dur:
-            iniciar_splash()
+            iniciar_menu()                     # cancelar -> menu
 
 # ═════════════════════════════════════════════════════════════════════
 # ARRANQUE (BOOT, page4 "Inicializando")
 # ═════════════════════════════════════════════════════════════════════
 
-print("=== Parasol Corporation v8.6 ===")
+print("=== Parasol Corporation v8.8%s ===" %
+      (" MODO PRUEBAS" if MODO_PRUEBAS else ""))
 todo_off()
 puerta_bloquear()
+servo_dren.ir("CERRADO")         # ACCION drenaje cerrado desde el inicio
 
-# Recuperar el tiempo sin uso guardado antes del ultimo apagado
-b = _leer_bucket()
-if b is not None:
-    control["ultima_interaccion_ms"] = time.ticks_add(
-        time.ticks_ms(), -b * INTERVALO_BUCKET_MS)
-    _bucket_escrito = b
-    print("[FLASH] bucket recuperado:", b)
-else:
-    print("[FLASH] sin estado previo: primera carga")
-vaso_con_quimico = _leer_vaso()
-if vaso_con_quimico:
-    print("[FLASH] vaso con quimico: M4-M6 piden Limpieza manual")
+# Arranque = resistencia fria: el ESP32 no tiene reloj con bateria y no
+# sabe cuanto estuvo apagado. FLASH: se reescribe /parasol_estado.txt en
+# cada arranque (los contadores, usos y purga NO se tocan).
+_escribir_bucket(MAX_BUCKETS)
+print("[FLASH] arranque: resistencia fria (precalentamiento largo)")
+leer_contadores()
+print("[FLASH] ciclos: %d completados, %d cancelados" %
+      (control["ciclos_completados"], control["ciclos_cancelados"]))
+usos_sin_limpieza = _leer_usos()
+purga_pendiente = _leer_purga()
+if purga_pendiente:
+    print("[FLASH] purga pendiente (quedo quimico de un M7)")
+print("[FLASH] usos sin limpieza: %d de %d" %
+      (usos_sin_limpieza, USOS_PARA_LIMPIEZA))
 
 nextion_iniciar()
 
@@ -1897,9 +2248,8 @@ nextion_iniciar()
 _corte = hubo_corte()
 if _corte is not None:
     print("[FLASH] ciclo interrumpido por corte de luz:", _corte)
-    if BOM3_AL_VASO and _corte in MATERIALES and \
-            MATERIALES[_corte][1] == "QUIM":
-        set_vaso(True)           # el M7 alcanzo a cargar quimico
+    if _corte in MATERIALES and MATERIALES[_corte][1] == "QUIM":
+        set_purga(True)          # el M7 alcanzo a cargar quimico
     try:
         secuencia_segura("Recuperando",
                          "Ciclo interrumpido, asegurando camara...",
@@ -1909,6 +2259,7 @@ if _corte is not None:
         todo_off()
         print("[ERROR] al recuperar el corte:", e)
 
+leds_on()                        # ACCION LEDs: maquina encendida
 ir_pagina(4)
 p4_cancelar(False)               # UART: el arranque no se cancela
 set_num("tContador.pco", AMBAR)
@@ -1919,7 +2270,8 @@ _entrar("BOOT", TIEMPO_BOOT_MIN_MS)
 servo_dren.ir("CERRADO")         # drenaje cerrado al arrancar
 eje_uv.ir_a(ANGULO_BASE)
 _homing_guardado = False
-p4("Inicializando", "Preparando sistema...", "", 0)
+p4("Inicializando", "MODO PRUEBAS: tiempos cortos" if MODO_PRUEBAS
+   else "Preparando sistema...", "", 0)
 p4_checks()
 oled_proceso("PARASOL", "Iniciando", "sistema...")
 gc.collect()                     # libera lo que uso compilar el programa
@@ -1959,10 +2311,12 @@ while True:
         time.sleep_ms(10)
     except KeyboardInterrupt:                  # Stop / Ctrl+C en Thonny
         todo_off()
+        leds_off()
         print("[STOP] Detenido desde Thonny, actuadores apagados")
         raise
     except Exception as e:                     # cualquier error: paro
         todo_off()
+        leds_off()
         _errores_seguidos += 1
         print("[ERROR #%d en %s]" % (_errores_seguidos, estado), e)
         if hasattr(sys, "print_exception"):

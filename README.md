@@ -5,6 +5,8 @@ Combina radiación **UV-C** con **nebulización** de soluciones desinfectantes, 
 
 > 🚧 Proyecto en desarrollo.
 
+![Interfaz Nextion](hmi/imagenes/previews/todas.png)
+
 ## Métodos de sanitizado
 
 | Método | Agente | Notas |
@@ -30,8 +32,8 @@ Detalle en [`docs/metodos.md`](docs/metodos.md).
 
 | Componente | Versión | Estado |
 |---|---|---|
-| Firmware | v6.0 | Máquina de estados completa, pines confirmados en hardware |
-| HMI Nextion | — | Menú por actualizar (evaluación de glicerina como líquido) |
+| Firmware | v8.8 | Máquina de estados con 8 ciclos (M1-M8), modo pruebas, purga y limpieza obligatoria |
+| HMI Nextion | Imágenes v3 | Falta subir el `.HMI`; menú por actualizar si se adopta la glicerina |
 | PCB SunnRain | V5 | Diseño a dos caras, THT, para fabricar en JLCPCB |
 | Chasis | — | Por documentar |
 
