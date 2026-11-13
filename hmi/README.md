@@ -2,17 +2,15 @@
 
 Interfaz táctil de Parasol en una **Nextion NX4832K035** (320×480, RGB565).
 
-![Pantallas](imagenes/previews/todas.png)
+![Pantallas](vista_previa.png)
 
 ## Archivos
 
 | Ruta | Contenido |
 |---|---|
 | `parasol.HMI` | Proyecto editable del Nextion Editor — **pendiente de subir** |
-| `imagenes/` | Fondos, iconos y logo (v3, 23-oct-2026) ya cuantizados a 16 bits |
-| `imagenes/importar_en_orden/` | Imágenes en el orden exacto de IDs para importar al editor |
-| `imagenes/previews/` | Vista previa de cada página |
-| `imagenes/LEEME.txt` | Instrucciones originales de importación |
+| `imagenes/` | Las 19 imágenes de la interfaz (v3, 23-oct-2026), ya cuantizadas a RGB565 y numeradas en el orden de ID del editor |
+| `vista_previa.png` | Vista previa de todas las páginas |
 
 Los `.tft` compilados no se suben; se adjuntan al Release cuando hay versión.
 Git no muestra diferencias dentro del `.HMI`: al hacer commit, describir qué páginas o componentes cambiaron.
@@ -29,7 +27,7 @@ Git no muestra diferencias dentro del `.HMI`: al hacer commit, describir qué p�
 
 ## Importar imágenes en el editor
 
-1. **Picture > Add**: importar `imagenes/importar_en_orden/` completa (orden alfabético) para que los IDs queden:
+1. **Picture > Add**: importar la carpeta `imagenes/` completa (orden alfabético) para que los IDs queden:
    `0` p0_splash · `1` p1_menu · `2` p1_menu_press · `3` p2_ciclo · `4` p2_ciclo_press · `5` p3_fin · `6` p4_valid · `7` p4_prog_fondo · `8` p4_prog_lleno · `9..16` iconos M1..M8 · `17` botón cancelar presionado · `18` fondo page4 con botón.
 2. Páginas: `sta = image`, `pic` = fondo (page0=0, page1=1, page2=3, page3=5, page4=6).
 3. Textos (`t`, `lbl*`): `sta = crop image`, `picc` = fondo de su página. Botones del menú `picc=1`, `picc2=2`; botón de page2 `picc=3`, `picc2=4`.
