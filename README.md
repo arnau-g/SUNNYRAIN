@@ -49,7 +49,7 @@ Presupuesto estimado del prototipo: **$8,500 MXN** a precio unitario.
 
 ## Equipo
 
-- **Arnau Guiu**
+- **Arnau Guiu Ortiz**
 - **Felipe Azael Nuño Rangel**
 
 Firmware y documentación desarrollados con apoyo de **Claude** (Anthropic).
