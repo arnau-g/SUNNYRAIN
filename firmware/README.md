@@ -98,4 +98,4 @@ SPLASH → MENU → VALIDANDO → DOSIFICANDO → PRECALENTANDO → CICLO → GU
 
 ## Historial
 
-Ver [`CHANGELOG.md`](CHANGELOG.md). El detalle completo de cada versión está en el encabezado de `SUNNYRAIN.py`.
+Ver [`CHANGELOG.md`](CHANGELOG.md).

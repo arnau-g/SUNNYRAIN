@@ -1,6 +1,6 @@
 # Changelog — Firmware
 
-Resumen. El detalle de cada versión está en el encabezado de `SUNNYRAIN.py`.
+Cambios por versión del firmware.
 
 ## SUNNYRAIN v1.1
 - Sensores mecánicos de nivel en J8: botes de 300 ml NIV_T1/T2/T3 (GPIO40/41/42; abierto = hay, cerrado = vacío) y tanque común NIV_TC (GPIO12; cerrado = lleno). Solo detectan si hay o no hay líquido.
