@@ -1,15 +1,37 @@
 """
-Parasol Corporation — Sistema de Desinfeccion
+Camara de Sanitizado SUNNYRAIN
 ESP32-S3-DevKitC-1 (N8R8) + Nextion NX4832K035 + OLED SH1106 1.3"
-MicroPython v8.8
+MicroPython SUNNYRAIN v1.0
 
+SUNNYRAIN v1.0 es la continuacion del firmware del prototipo (antes
+"Parasol", v7.1 a v8.8). Archivos:
+  SUNNYRAIN.py          produccion (se copia a la flash como main.py)
+  SUNNYRAIN_pruebas.py  MODO_PRUEBAS = True + PASO A PASO por consola
+                        (Enter / a / m, reporte de pines; con Nextion)
+  SUNNYRAIN_testeo.py   tiempos de prueba + menu desde la consola de
+                        Thonny en lugar de la Nextion (sin paso a paso)
 Base: v7.1 (maquina de estados, persistencia, OLED) + script de pruebas
 1 a 1 (pines reales de servos/bomba/nebulizador) + flotadores de nivel.
 
 RESUMEN DE CAMBIOS
+  v1.0 (SUNNYRAIN)
+  - Parte de la v8.8 del repositorio (23/10/26): bloqueo de M4-M7 con 3
+    usos sin limpieza, "Completado" -> splash, servos MG90S sin pulso
+    hasta la 1a orden, arranque con resistencia fria, thsp=0 en cada
+    splash. Mismo comportamiento que esa v8.8: no cambian pines,
+    tiempos, ciclos M1-M8, maquina de estados ni comandos de la Nextion.
+  - Nombre del proyecto: SUNNYRAIN (ya no "Parasol Corporation"). OLED:
+    splash "SUNNYRAIN / Sanitizado", menu y cabeceras "SUNNYRAIN", pie
+    "SUNNYRAIN". Consola: "=== Camara de Sanitizado SUNNYRAIN v1.0 ===".
+  - Archivos de flash renombrados a /sunnyrain_*.txt. migrar_flash()
+    renombra una sola vez los /parasol_*.txt del prototipo al arrancar,
+    asi no se pierden contadores, usos, purga pendiente ni el aviso de
+    ciclo interrumpido.
+
+HISTORIAL DEL PROTOTIPO (firmware "Parasol")
   v8.8
   - MODO_PRUEBAS: el MISMO firmware con tiempos de ciclo cortos (30 s,
-    45 s y 1 min, tabla TIEMPOS_PRUEBA). parasol_v8_pruebas.py es este
+    45 s y 1 min, tabla TIEMPOS_PRUEBA). SUNNYRAIN_pruebas.py es este
     mismo archivo con MODO_PRUEBAS = True; nada mas cambia.
   - M7 nebulizacion en frio con NEBU_F: BOM3 llena el tanque intermedio
     (igual que antes), NEBU_F inyecta 2 min y se apaga, la camara se
@@ -359,7 +381,7 @@ MATERIALES = {
 
 # ── MODO PRUEBAS ──────────────────────────────────────────────────────
 # Mismo firmware, solo cambian los tiempos de ciclo para probar en la
-# placa. parasol_v8_pruebas.py = este archivo con MODO_PRUEBAS = True.
+# placa. SUNNYRAIN_pruebas.py = este archivo con MODO_PRUEBAS = True.
 # (ciclo_s, nebu_s). La pistola nunca pasa de 35 s (vaso de 45 ml, no
 # trabajar en seco). M7: 1 min con 12 s de NEBU_F (misma proporcion
 # 2 de 10 que el ciclo real).
@@ -1173,13 +1195,13 @@ def _partir(nombre):
 
 
 def oled_splash():
-    """SPLASH (v7): PARASOL / Corp. / linea / Esperando...
+    """SPLASH (v7): SUNNYRAIN / Sanitizado / linea / Esperando...
     Animacion: puntos de 'Esperando' y un destello que recorre la linea."""
     if oled is None:
         return
     _pantalla(_M_SPLASH, 200)
-    _centro("PARASOL", 10)
-    _centro("Corp.", 22)
+    _centro("SUNNYRAIN", 10)
+    _centro("Sanitizado", 22)
     _fb.hline(0, 35, 128, 1)
     _fb.text("Esperando", 16, 42, 1)
     oled_todo()
@@ -1197,7 +1219,7 @@ def oled_menu():
 
 def _menu_fijo():
     _fb.fill(0)
-    _centro("PARASOL", 0)
+    _centro("SUNNYRAIN", 0)
     _fb.hline(0, 12, 128, 1)
     _centro("Selecciona", 18)
     _centro("material en", 30)
@@ -1261,7 +1283,7 @@ def oled_bloqueo(l1, l2, alerta=True):
     _centro(l1, 28)
     _centro(l2, 40)
     _fb.hline(0, 52, 128, 1)
-    _centro("Parasol Corp.", 56)
+    _centro("SUNNYRAIN", 56)
     oled_todo()
 
 
@@ -1274,7 +1296,7 @@ def oled_completado(l1="Desinfeccion", l2="exitosa!"):
     _centro("COMPLETADO", 8)
     _centro(l1, 28)
     _centro(l2, 40)
-    _centro("Parasol Corp.", 56)
+    _centro("SUNNYRAIN", 56)
     oled_todo()
 
 
@@ -1346,18 +1368,45 @@ def oled_tick(ahora, pct=0, seg=0):
 # se usa como piso minimo del tiempo sin uso (no sabe cuanto duro el
 # apagon, solo el ultimo multiplo de 5 que alcanzo a escribir).
 # Ademas:
-#   /parasol_usos.txt   usos del tanque desde la ultima limpieza (M8)
-#   /parasol_purga.txt  "1" = quedo quimico de un M7 (purga pendiente)
-#   /parasol_activo.txt existe = habia bomba o pistola trabajando (si
-#                       se va la luz, al arrancar se asegura la camara)
-#   /parasol_contadores.txt "completados,cancelados"
+#   /sunnyrain_usos.txt   usos del tanque desde la ultima limpieza (M8)
+#   /sunnyrain_purga.txt  "1" = quedo quimico de un M7 (purga pendiente)
+#   /sunnyrain_activo.txt existe = habia bomba o pistola trabajando (si
+#                         se va la luz, al arrancar se asegura la camara)
+#   /sunnyrain_contadores.txt "completados,cancelados"
+# Los /parasol_*.txt del prototipo se migran con migrar_flash().
 # ═════════════════════════════════════════════════════════════════════
 
-ARCHIVO_ESTADO      = "/parasol_estado.txt"
-ARCHIVO_USOS        = "/parasol_usos.txt"
-ARCHIVO_PURGA       = "/parasol_purga.txt"
-ARCHIVO_ACTIVO      = "/parasol_activo.txt"
-ARCHIVO_CONTADORES  = "/parasol_contadores.txt"
+ARCHIVO_ESTADO      = "/sunnyrain_estado.txt"
+ARCHIVO_USOS        = "/sunnyrain_usos.txt"
+ARCHIVO_PURGA       = "/sunnyrain_purga.txt"
+ARCHIVO_ACTIVO      = "/sunnyrain_activo.txt"
+ARCHIVO_CONTADORES  = "/sunnyrain_contadores.txt"
+# Nombres que usaba el firmware del prototipo (Parasol v8.x)
+_ARCHIVOS_VIEJOS = (
+    ("/parasol_estado.txt", ARCHIVO_ESTADO),
+    ("/parasol_usos.txt", ARCHIVO_USOS),
+    ("/parasol_purga.txt", ARCHIVO_PURGA),
+    ("/parasol_activo.txt", ARCHIVO_ACTIVO),
+    ("/parasol_contadores.txt", ARCHIVO_CONTADORES),
+)
+
+
+def migrar_flash():
+    """FLASH: renombra los archivos del prototipo a los de SUNNYRAIN. Solo
+    si existe el viejo y todavia no el nuevo; os.rename no copia datos,
+    asi que no se pierde nada. Corre al arrancar antes de leer la flash;
+    en los arranques siguientes ya no hace nada."""
+    for viejo, nuevo in _ARCHIVOS_VIEJOS:
+        try:
+            os.stat(nuevo)
+            continue                       # ya migrado
+        except OSError:
+            pass
+        try:
+            os.rename(viejo, nuevo)
+            print("[FLASH] migrado", viejo, "->", nuevo)
+        except OSError:
+            pass                           # no habia archivo viejo
 INTERVALO_BUCKET_MS = 5 * 60 * 1000
 MAX_BUCKETS         = INTERVALO_RECALENTAR_LARGO_MS // INTERVALO_BUCKET_MS
 
@@ -2221,14 +2270,15 @@ def tick_estado(ahora, cmds):
 # ARRANQUE (BOOT, page4 "Inicializando")
 # ═════════════════════════════════════════════════════════════════════
 
-print("=== Parasol Corporation v8.8%s ===" %
+print("=== Camara de Sanitizado SUNNYRAIN v1.0%s ===" %
       (" MODO PRUEBAS" if MODO_PRUEBAS else ""))
 todo_off()
 puerta_bloquear()
 servo_dren.ir("CERRADO")         # ACCION drenaje cerrado desde el inicio
+migrar_flash()                   # FLASH: nombres del prototipo -> SUNNYRAIN
 
 # Arranque = resistencia fria: el ESP32 no tiene reloj con bateria y no
-# sabe cuanto estuvo apagado. FLASH: se reescribe /parasol_estado.txt en
+# sabe cuanto estuvo apagado. FLASH: se reescribe /sunnyrain_estado.txt en
 # cada arranque (los contadores, usos y purga NO se tocan).
 _escribir_bucket(MAX_BUCKETS)
 print("[FLASH] arranque: resistencia fria (precalentamiento largo)")
@@ -2253,7 +2303,7 @@ if _corte is not None:
     try:
         secuencia_segura("Recuperando",
                          "Ciclo interrumpido, asegurando camara...",
-                         "PARASOL")
+                         "SUNNYRAIN")
         borrar_activo()
     except Exception as e:
         todo_off()
@@ -2273,7 +2323,7 @@ _homing_guardado = False
 p4("Inicializando", "MODO PRUEBAS: tiempos cortos" if MODO_PRUEBAS
    else "Preparando sistema...", "", 0)
 p4_checks()
-oled_proceso("PARASOL", "Iniciando", "sistema...")
+oled_proceso("SUNNYRAIN", "Iniciando", "sistema...")
 gc.collect()                     # libera lo que uso compilar el programa
 
 while estado == "BOOT":

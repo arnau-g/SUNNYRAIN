@@ -1,9 +1,15 @@
 # Changelog — Firmware
 
-Resumen. El detalle de cada versión está en el encabezado de `parasol.py`.
+Resumen. El detalle de cada versión está en el encabezado de `SUNNYRAIN.py`.
+
+## SUNNYRAIN v1.0
+- Nombre del proyecto: SUNNYRAIN. Archivos `SUNNYRAIN.py` y `SUNNYRAIN_pruebas.py`.
+- OLED: splash "SUNNYRAIN / Sanitizado", menú, cabeceras y pie con el nombre nuevo. Consola: "=== Camara de Sanitizado SUNNYRAIN v1.0 ===".
+- Archivos de flash `/sunnyrain_*.txt`; `migrar_flash()` renombra una sola vez los de la versión anterior (no se pierden contadores, usos, purga pendiente ni el aviso de ciclo interrumpido).
+- Mismo comportamiento que la v8.8: no cambian pines, tiempos, ciclos M1-M8, máquina de estados ni comandos de la Nextion.
 
 ## v8.8
-- `MODO_PRUEBAS`: mismo firmware con tiempos cortos (`parasol_pruebas.py`).
+- `MODO_PRUEBAS`: mismo firmware con tiempos cortos (versión de pruebas).
 - M7 usa el nebulizador en frío NEBU_F (GPIO15): 2 min de inyección + 8 min de contacto + drenaje.
 - Reposo desde splash, menú o fin; contadores de ciclos guardados en flash.
 - Cancelar regresa al menú. Paro de emergencia = RESET del ESP32.

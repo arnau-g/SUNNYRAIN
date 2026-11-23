@@ -1,6 +1,6 @@
 # SunnRain — Placa de control de actuadores
 
-Placa de actuadores de Parasol diseñada en **KiCad**.
+Placa de actuadores de SUNNYRAIN diseñada en **KiCad**.
 
 - Versión actual: **V5**
 - Dos caras, componentes **THT**.

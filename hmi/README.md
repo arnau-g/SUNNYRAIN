@@ -1,6 +1,6 @@
 # HMI — Pantalla Nextion
 
-Interfaz táctil de Parasol en una **Nextion NX4832K035** (320×480, RGB565).
+Interfaz táctil de SUNNYRAIN en una **Nextion NX4832K035** (320×480, RGB565).
 
 ![Pantallas](vista_previa.png)
 
@@ -8,8 +8,8 @@ Interfaz táctil de Parasol en una **Nextion NX4832K035** (320×480, RGB565).
 
 | Ruta | Contenido |
 |---|---|
-| `parasol.HMI` | Proyecto editable del Nextion Editor — **pendiente de subir** |
-| `imagenes/` | Las 19 imágenes de la interfaz (v3, 23-oct-2026), ya cuantizadas a RGB565 y numeradas en el orden de ID del editor |
+| `sunnyrain.HMI` | Proyecto editable del Nextion Editor — **pendiente de subir** |
+| `imagenes/` | Las 19 imágenes de la interfaz (v4, 23-nov-2026), ya cuantizadas a RGB565 y numeradas en el orden de ID del editor. El nombre SUNNYRAIN va dibujado en la imagen 0, así que `lblLogo` de page0 queda vacío. |
 | `vista_previa.png` | Vista previa de todas las páginas |
 
 Los `.tft` compilados no se suben; se adjuntan al Release cuando hay versión.

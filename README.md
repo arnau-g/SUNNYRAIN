@@ -1,8 +1,8 @@
-<p align="center"><img src="media/logo.png" alt="Parasol" width="360"></p>
+<p align="center"><img src="media/logo.png" alt="SUNNYRAIN" width="360"></p>
 
-# Parasol — Cámara de Sanitizado
+# Cámara de Sanitizado SunnyRain
 
-Cámara de sanitizado automatizada desarrollada por **Parasol Corporation** (proyecto escolar, CETI Colomos).
+**SUNNYRAIN** es una cámara de sanitizado automatizada (proyecto escolar, CETI Colomos).
 Combina radiación **UV-C** con **nebulización** de soluciones desinfectantes, controlada por un ESP32-S3 con interfaz táctil Nextion.
 
 > 🚧 Proyecto en desarrollo.
@@ -33,8 +33,8 @@ Tiempos y dosis de cada ciclo en [`firmware/`](firmware/README.md#ciclos).
 
 | Componente | Versión | Estado |
 |---|---|---|
-| Firmware | v8.8 | Máquina de estados con 8 ciclos, modo pruebas, purga y limpieza obligatoria |
-| HMI Nextion | Imágenes v3 | Falta subir el `.HMI` |
+| Firmware | SUNNYRAIN v1.0 | Máquina de estados con 8 ciclos, modo pruebas, purga y limpieza obligatoria |
+| HMI Nextion | Imágenes v4 | Falta subir el `.HMI` |
 | PCB SunnRain | V5 | Dos caras, THT, para fabricar en JLCPCB; falta subir el proyecto KiCad |
 | Chasis | — | Por documentar |
 
