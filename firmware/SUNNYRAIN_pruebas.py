@@ -2423,9 +2423,9 @@ print("=== Camara de Sanitizado SUNNYRAIN v1.0%s ===" %
 print("[PASO] modo MANUAL: Enter = siguiente etapa, a = automatico, "
       "m = manual")
 todo_off()
-migrar_flash()                   # FLASH: nombres del prototipo -> SUNNYRAIN
 puerta_bloquear()
 servo_dren.ir("CERRADO")         # ACCION drenaje cerrado desde el inicio
+migrar_flash()                   # FLASH: nombres del prototipo -> SUNNYRAIN
 
 # Arranque = resistencia fria: el ESP32 no tiene reloj con bateria y no
 # sabe cuanto estuvo apagado. FLASH: se reescribe /sunnyrain_estado.txt en

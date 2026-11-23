@@ -26,7 +26,8 @@ Tiempos y dosis de cada ciclo en [`firmware/`](firmware/README.md#ciclos).
 |---|---|
 | [`firmware/`](firmware/) | Firmware MicroPython del ESP32-S3 (producción y modo pruebas) |
 | [`hmi/`](hmi/) | Interfaz Nextion: páginas, comandos e imágenes |
-| [`hardware/sunnrain-pcb/`](hardware/sunnrain-pcb/) | Placa de control de actuadores "SunnRain" (KiCad) |
+| [`hardware/sunnrain-pcb/`](hardware/sunnrain-pcb/) | Placa de actuadores SunnRain V5 (KiCad 10) y gerbers de fabricación |
+| [`hardware/esp32s3-devboard/`](hardware/esp32s3-devboard/) | Tarjeta de desarrollo ESP32-S3 de diseño propio (KiCad 10) |
 | `media/` | Logo |
 
 ## Estado actual
@@ -35,10 +36,11 @@ Tiempos y dosis de cada ciclo en [`firmware/`](firmware/README.md#ciclos).
 |---|---|---|
 | Firmware | SUNNYRAIN v1.0 | Máquina de estados con 8 ciclos, modo pruebas, purga y limpieza obligatoria |
 | HMI Nextion | Imágenes v4 | Falta subir el `.HMI` |
-| PCB SunnRain | V5 | Dos caras, THT, para fabricar en JLCPCB; falta subir el proyecto KiCad |
+| PCB SunnRain | V5 | Dos capas, THT; fabricada en JLCPCB e instalada en el prototipo |
+| Tarjeta ESP32-S3 | V1 | Diseño terminado; el prototipo usa la DevKitC-1 comercial |
 | Chasis | — | Por documentar |
 
-Presupuesto estimado del prototipo: **$8,500 MXN** a precio unitario.
+Presupuesto: tope de **$8,500 MXN** para el prototipo, a precio unitario; el costo real está por validar.
 
 ## Versionado
 
