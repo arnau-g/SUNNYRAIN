@@ -22,7 +22,7 @@ Git no muestra diferencias dentro del `.HMI`: al hacer commit, describir qué p�
 | page0 | Splash | Al tocar manda `W` |
 | page1 | Menú | `btnMat1..6` → `M1..M6`, `btnQ1` → `M7` (nebulización en frío), `btnLimpieza` → `M8`. `lblPruebas` y `lblAviso` fijos |
 | page2 | Ciclo en curso | `lblMaterial`, `lblMetodo`, `lblTiempo`, botón cancelar → `CANCEL`, picture opcional `pMat` |
-| page3 | Completado | Al tocar manda `W` |
+| page3 | Final | Al tocar manda `W`. `lblFin` cambia según el motivo: «Proceso cancelado», «Detenido por error» o «Llenado fallido» |
 | page4 | Validación / progreso | `tTitulo`, `tDetalle`, `tContador`, `jProgreso`, `tChkPuerta`, `tChkAgua`, `tChkSales`, `tChkQuim`, `tChkCalor`, `btnCancel4` → `CANCEL` |
 
 ## Importar imágenes en el editor
@@ -36,7 +36,7 @@ Git no muestra diferencias dentro del `.HMI`: al hacer commit, describir qué p�
 
 ## Comunicación con el ESP32-S3
 
-- UART1 (TX GPIO17 → RX Nextion, RX GPIO18 ← TX Nextion), 9600 baud de fábrica; opción de subir a 115200 en cada arranque (`NEXTION_BAUD_ALTO`).
+- UART1 (TX GPIO17 → RX Nextion, RX GPIO18 ← TX Nextion), fija a 9600 baud.
 - La Nextion manda los comandos con `prints "<CMD>",0`.
 - El firmware manda `thsp=0` (el reposo lo controla el ESP32) y `sleep=1` para dormirla.
 
