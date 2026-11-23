@@ -14,10 +14,10 @@ Tarjeta de desarrollo propia, equivalente a la ESP32-S3-DevKitC-1, diseñada en 
 esp32s3-devboard/
 ├── ESP32S3_DevBoard.kicad_pro   ← abrir este
 ├── ESP32S3_DevBoard.kicad_sch
-├── ESP32S3_DevBoard.kicad_pcb
-├── sym-lib-table / fp-lib-table
-└── libs/                        ← símbolo y huellas propias (Micro USB, bornera) y modelo 3D
+└── ESP32S3_DevBoard.kicad_pcb
 ```
+
+Las librerías de símbolos, huellas y modelos 3D de terceros (fabricantes, SnapEDA y KiCad) no se incluyen en el repositorio. El esquemático y la PCB guardan internamente la copia de cada símbolo y huella, así que el proyecto abre y se puede revisar sin ellas; en el visor 3D esas piezas aparecen sin modelo.
 
 ## Bloques
 

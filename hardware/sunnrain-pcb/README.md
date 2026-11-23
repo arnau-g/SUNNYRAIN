@@ -17,12 +17,10 @@ sunnrain-pcb/
 ├── hart.kicad_pro          ← abrir este (el proyecto se llama "hart")
 ├── hart.kicad_sch
 ├── hart.kicad_pcb
-├── sym-lib-table / fp-lib-table
-├── libs/                   ← símbolos, huellas y modelos 3D propios (rutas ${KIPRJMOD})
 └── fab/                    ← gerbers y barrenos enviados a JLCPCB (26-oct-2026)
 ```
 
-Las librerías son relativas al proyecto, así que la carpeta se puede clonar y abrir en cualquier PC sin configurar nada. Los componentes estándar (capacitores, diodos, headers) usan las librerías que trae KiCad 10.
+Las librerías de símbolos, huellas y modelos 3D de terceros (fabricantes, SnapEDA y KiCad) no se incluyen en el repositorio. El esquemático y la PCB guardan internamente la copia de cada símbolo y huella, así que el proyecto abre y se puede revisar sin ellas; en el visor 3D esas piezas aparecen sin modelo.
 
 ## Etapas
 
