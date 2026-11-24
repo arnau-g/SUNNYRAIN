@@ -2,6 +2,14 @@
 
 Cambios por versión del firmware.
 
+## SUNNYRAIN v1.2
+- Tiempo de contacto por ciclo: después del spray la cámara queda cerrada y con todo apagado hasta completar la duración total (fase «Actuando» en la OLED). M4/M5 35 s de spray / 600 s, M6 35 s / 720 s, M7 20 s de NEBU_F / 600 s, M8 sin contacto (30 s). UV sin cambios. Cancelar durante el contacto lleva al guardado y a page3 «Proceso cancelado».
+- `MATERIALES` agrega la duración total y el interruptor de contacto por ciclo; `CONTACTO_ACTIVO = False` vuelve al spray directo. En pruebas, 30 s de contacto después del spray (M4-M7).
+- Líquido del tanque común en flash (`/sunnyrain_comun.txt`): purga con agua antes de un ciclo si el común tenía otro líquido; el atajo «común ya lleno» solo aplica con el mismo líquido.
+- La purga queda pendiente al encender la bomba de cloro (un M7 cancelado o fallido a media carga también se purga).
+- La resistencia se marca como usada al apagar la pistola, para que el precalentamiento salga bien después de un contacto largo.
+- Pines reasignados (los canales CHn siguen igual): BOM1/2/3 GPIO12/13/14, DREN GPIO11, pistola K1 GPIO10, UV K2 GPIO9, servo derecho A GPIO46, servo izquierdo B GPIO3, SECURITY GPIO8, LED1/2/3 GPIO16/15/7, NEBU_F GPIO6, NIV_TC GPIO5.
+
 ## SUNNYRAIN v1.1
 - Sensores mecánicos de nivel en J8: botes de 300 ml NIV_T1/T2/T3 (GPIO40/41/42; abierto = hay, cerrado = vacío) y tanque común NIV_TC (GPIO12; cerrado = lleno). Solo detectan si hay o no hay líquido.
 - Llenado por sensor: la bomba trabaja hasta que el tanque común marca «lleno». Se quitan la carga en mililitros, el caudal y el cebado.
