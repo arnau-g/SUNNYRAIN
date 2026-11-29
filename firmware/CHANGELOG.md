@@ -3,12 +3,20 @@
 Cambios por versión del firmware.
 
 ## SUNNYRAIN v1.2
-- Tiempo de contacto por ciclo: después del spray la cámara queda cerrada y con todo apagado hasta completar la duración total (fase «Actuando» en la OLED). M4/M5 35 s de spray / 600 s, M6 35 s / 720 s, M7 20 s de NEBU_F / 600 s, M8 sin contacto (30 s). UV sin cambios. Cancelar durante el contacto lleva al guardado y a page3 «Proceso cancelado».
-- `MATERIALES` agrega la duración total y el interruptor de contacto por ciclo; `CONTACTO_ACTIVO = False` vuelve al spray directo. En pruebas, 30 s de contacto después del spray (M4-M7).
-- Líquido del tanque común en flash (`/sunnyrain_comun.txt`): purga con agua antes de un ciclo si el común tenía otro líquido; el atajo «común ya lleno» solo aplica con el mismo líquido.
-- La purga queda pendiente al encender la bomba de cloro (un M7 cancelado o fallido a media carga también se purga).
-- La resistencia se marca como usada al apagar la pistola, para que el precalentamiento salga bien después de un contacto largo.
-- Pines reasignados (los canales CHn siguen igual): BOM1/2/3 GPIO12/13/14, DREN GPIO11, pistola K1 GPIO10, UV K2 GPIO9, servo derecho A GPIO46, servo izquierdo B GPIO3, SECURITY GPIO8, LED1/2/3 GPIO16/15/7, NEBU_F GPIO6, NIV_TC GPIO5.
+- Tiempo de contacto por ciclo: después del spray directo la cámara queda cerrada, con todo apagado, hasta completar la duración total. M4-M6: 7 s de spray / 60 s; M7: 20 s de NEBU_F / 600 s; M8 sin contacto (10 s). UV sin cambios.
+- `MATERIALES` agrega la duración total y un interruptor de contacto por ciclo; `CONTACTO_ACTIVO = False` hace que todos los líquidos terminen al acabar el spray.
+- Fase «Actuando» en la OLED; page2 sigue con la cuenta regresiva del total; CANCEL durante el contacto pasa al guardado y a page3 «Proceso cancelado».
+- Registro del líquido del tanque común en flash (`/sunnyrain_comun.txt`). Purga con agua antes de un ciclo si el común tenía sales o cloro distinto al del ciclo. El atajo de «común ya lleno» solo se toma con el mismo líquido; si hay otro, se avisa en la consola (desagüe del común PENDIENTE).
+- La purga queda pendiente al encender la bomba de cloro (antes, al terminar el llenado): un M7 cancelado o fallido a media carga también se purga.
+- La resistencia de la pistola se marca como usada al apagarse la pistola y no al final del ciclo, para que el precalentamiento sea correcto después de un contacto largo.
+- `SUNNYRAIN_pruebas.py`: M4-M7 con 30 s en total.
+- Pines reasignados (los canales CHn siguen igual): BOM1/2/3 → GPIO12/13/14, DREN → 11, pistola K1 → 10, UV K2 → 9 (igual), servo derecho A → 46, servo izquierdo B → 3, SECURITY → 8, LED1/2/3 → 16/15/7, NEBU_F → 6, NIV_TC → 39 (los cuatro sensores 39-42 juntos), OLED SCL/SDA → 4/5.
+- Purga manual: page4 «Cambio de liquido en el tanque comun».
+- Eje UV: ángulos validados en banco, guardado/cerrado −60°, base 0°, abierto/listo 55° (antes 35° / −80°).
+- Ciclos UV: primero el foco llega a la posición de listo y después se prende la lámpara; la cuenta regresiva y el calentamiento empiezan con la UV encendida (fase «Abriendo foco» en la OLED mientras se mueve).
+- Tiempos ajustados en banco: spray de sales 7 s (la cámara queda llena de niebla) con 60 s en total para M4-M6; M8 10 s; purga por NEBU_F 2 s (PENDIENTE); precalentamiento largo de la pistola 31 s (medido 28-31 s en frío). En pruebas, M4-M7 duran 30 s en total. Los tiempos de contacto quedan PENDIENTES de validar con la ficha técnica del producto.
+- Sensor del tanque común «super sensible»: sin filtro de rebote y con interrupción (IRQ) en el flanco de lleno; cualquier pulso, por corto que sea, cuenta como lleno y corta la bomba. El pulso se rearma justo antes de cada llenado.
+- Scripts de banco fuera del repo (prueba de servos, sensores de nivel con el LED RGB y NEBU_F); la tarjeta aparte de NEBU_F quedó funcionando (ver `hardware/sunnrain-pcb/README.md`).
 
 ## SUNNYRAIN v1.1
 - Sensores mecánicos de nivel en J8: botes de 300 ml NIV_T1/T2/T3 (GPIO40/41/42; abierto = hay, cerrado = vacío) y tanque común NIV_TC (GPIO12; cerrado = lleno). Solo detectan si hay o no hay líquido.

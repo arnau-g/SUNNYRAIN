@@ -36,7 +36,26 @@ Las librerías de símbolos, huellas y modelos 3D de terceros (fabricantes, Snap
 
 La asignación de cada canal al GPIO del ESP32-S3 está en el [README del firmware](../../firmware/README.md#asignación-de-pines-sunnrain-v5).
 
-El canal del nebulizador en frío (**NEBU_F**, GPIO15) todavía no está en esta revisión de la placa.
+El canal del nebulizador en frío (**NEBU_F**, GPIO6) todavía no está en esta revisión de la placa; va en una tarjeta aparte (abajo).
+
+## Tarjeta aparte NEBU_F (CH13)
+
+Tarjeta pequeña hecha a mano que replica un canal de potencia de la SunnRain para el nebulizador en frío, que trabaja a **3.3 V**. Funciona en banco (28-nov-2026).
+
+| Parte | Conexión |
+|---|---|
+| 4N25 (entrada) | GPIO6 → pata 1 (ánodo); pata 2 (cátodo) → 180 Ω → GND del ESP32 |
+| 4N25 (salida, seguidor de emisor) | Pata 5 (colector) → **entrada** del LD1117 (el voltaje más alto disponible, no los 3.3 V); pata 4 (emisor) → gate |
+| IRLZ44N | 10 kΩ **directo entre gate y source**; source → GND; drain → nebulizador (−) |
+| LD1117V33 | Da los 3.3 V del nebulizador (+); máximo ~800 mA |
+| Diodo flyback | En paralelo con el nebulizador: cátodo (banda) a 3.3 V, ánodo al drain |
+
+Lo que se encontró en la revisión del 28-nov-2026 y hay que respetar:
+
+- Con el colector del opto en los 3.3 V del regulador, el gate solo recibía ~3.2 V y el MOSFET quedaba a medias (V_DS ≈ 1.2 V, se calentaba). El colector debe ir al voltaje de entrada.
+- Sin la resistencia de 10 kΩ entre gate y source, la compuerta se quedaba en ~1.5 V con OFF y el MOSFET no se apagaba.
+- Las aletas del IRLZ44N (drain) y del LD1117 (salida de 3.3 V) no deben tocarse.
+- Con todo bien: V_GS ≈ 0 V en OFF, V_DS de pocos mV en ON y el MOSFET frío.
 
 ## Fabricación
 

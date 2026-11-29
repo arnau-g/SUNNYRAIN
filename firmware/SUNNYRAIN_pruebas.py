@@ -17,8 +17,8 @@ PROGRESO_MIN_MS = 100
 P2_ICONO = None
 P2_ICONO_BASE = 8
 
-OLED_SCL  = 1
-OLED_SDA  = 2
+OLED_SCL  = 4
+OLED_SDA  = 5
 OLED_FREQ = 400000
 OLED_W, OLED_H = 128, 64
 OLED_FRAME_MS    = 120
@@ -53,10 +53,10 @@ FLOTADORES = {
     "sales": (41, 0),
     "quim":  (42, 0),
 }
-TANQUE_COMUN = (5, 1)
+TANQUE_COMUN = (39, 1)
 FLOTADOR_PULL = None
 BOTE_DEBOUNCE_MS  = 1000
-COMUN_DEBOUNCE_MS = 200
+COMUN_DEBOUNCE_MS = 0
 FLOTADORES_FORZAR_OK = True
 
 SERVO_DREN = (11, {"CERRADO": 0, "ABIERTO": 90}, 800)
@@ -73,11 +73,11 @@ MATERIALES = {
     "M1": ("Tela / Ropa",           "UV",       900, None,    0,  False),
     "M2": ("Lentes / Gafas",        "UV",       240, None,    0,  False),
     "M3": ("Audifonos",             "UV",       420, None,    0,  False),
-    "M4": ("Ceramica / Utensilios", "SALES",    600, "sales", 35, True),
-    "M5": ("Billetera / Cuero",     "SALES",    600, "sales", 35, True),
-    "M6": ("Cepillos / Plastico",   "SALES",    720, "sales", 35, True),
+    "M4": ("Ceramica / Utensilios", "SALES",     60, "sales", 7,  True),
+    "M5": ("Billetera / Cuero",     "SALES",     60, "sales", 7,  True),
+    "M6": ("Cepillos / Plastico",   "SALES",     60, "sales", 7,  True),
     "M7": ("Nebulizacion en frio",  "QUIM",     600, "quim",  20, True),
-    "M8": ("Limpieza resistencia",  "LIMPIEZA",  30, "agua",  30, False),
+    "M8": ("Limpieza resistencia",  "LIMPIEZA",  10, "agua",  10, False),
 }
 CONTACTO_ACTIVO = True
 
@@ -87,13 +87,13 @@ TIEMPOS_PRUEBA = {
     "M2": 35,
     "M3": 50,
 }
-CONTACTO_PRUEBA_S = 30
+TOTAL_PRUEBA_LIQ_S = 30
 if MODO_PRUEBAS:
     for _k in list(MATERIALES):
         _m = MATERIALES[_k]
         _c = TIEMPOS_PRUEBA.get(_k)
         if _c is None and _m[5]:
-            _c = _m[4] + CONTACTO_PRUEBA_S
+            _c = max(_m[4], TOTAL_PRUEBA_LIQ_S)
         if _c is not None:
             MATERIALES[_k] = _m[:2] + (_c,) + _m[3:]
 
@@ -126,9 +126,9 @@ USOS_PARA_LIMPIEZA          = 3
 TIEMPO_AVISO_LIMPIEZA_MS    = 3000
 PURGA_ANTES_DE   = ("SALES", "LIMPIEZA")
 PURGA_AVISO_MS   = 3000
-PURGA_NEBU_S     = 20
+PURGA_NEBU_S     = 2
 
-TIEMPO_PRECALENTAR_LARGO_MS   = 40 * 1000
+TIEMPO_PRECALENTAR_LARGO_MS   = 31 * 1000
 TIEMPO_PRECALENTAR_CORTO_MS   = 15 * 1000
 INTERVALO_RECALENTAR_LARGO_MS = 30 * 60 * 1000
 INTERVALO_RECALENTAR_CORTO_MS = 10 * 60 * 1000
@@ -137,8 +137,8 @@ SIN_SENSOR_ES_OK     = True
 BLOQUEAR_TODO_SI_TODOS_VACIOS = True
 
 ANGULO_BASE      = 0
-ANGULO_GUARDADO  = 35
-ANGULO_ACTIVADO  = -80
+ANGULO_GUARDADO  = -60
+ANGULO_ACTIVADO  = 55
 SERVO_PASO_MS    = 10
 
 VERDE, ROJO, GRIS, AMBAR = 9771, 59944, 38167, 65161
@@ -322,6 +322,27 @@ flotadores = {k: Flotador(k, g, n, BOTE_DEBOUNCE_MS, FLOTADORES_FORZAR_OK)
 _FLOT = tuple(flotadores.values())
 comun = Flotador("comun", None if FLOTADORES_FORZAR_OK else TANQUE_COMUN[0],
                  TANQUE_COMUN[1], COMUN_DEBOUNCE_MS, False)
+
+_comun_pulso = False
+
+
+def _irq_comun(_p):
+    global _comun_pulso
+    _comun_pulso = True
+
+
+def comun_rearmar():
+    global _comun_pulso
+    _comun_pulso = False
+
+
+def comun_detecta():
+    return _comun_pulso or (comun.pin is not None and comun._leer())
+
+
+if comun.pin is not None:
+    comun.pin.irq(trigger=Pin.IRQ_RISING if TANQUE_COMUN[1]
+                  else Pin.IRQ_FALLING, handler=_irq_comun)
 
 
 def todos_vacios():
@@ -1142,7 +1163,7 @@ def _pct():
 def comun_lleno():
     if FLOTADORES_FORZAR_OK:
         return _transcurrido() >= LLENADO_SIMULADO_MS
-    return comun.estado is True
+    return comun_detecta()
 
 
 def _llenado_tick(tanque):
@@ -1380,7 +1401,8 @@ def purga_siguiente():
         oled_proceso("PURGA", "Llenando", "con agua...")
         _entrar("PURGA", TIEMPO_MAX_LLENADO_MS)
         uso_liquido = True
-        if not FLOTADORES_FORZAR_OK and comun.estado:
+        comun_rearmar()
+        if not FLOTADORES_FORZAR_OK and comun_detecta():
             if comun_liq not in (None, "agua"):
                 print("[LLENADO] comun lleno con %s, falta desague "
                       "(PENDIENTE)" % TANQUES_UI[comun_liq][0])
@@ -1419,7 +1441,8 @@ def iniciar_dosificacion():
     leds_off()
     servo_dren.ir("CERRADO")
     uso_liquido = True
-    if not FLOTADORES_FORZAR_OK and comun.estado:
+    comun_rearmar()
+    if not FLOTADORES_FORZAR_OK and comun_detecta():
         if comun_liq in (None, tanque):
             print("[LLENADO] el tanque comun ya estaba lleno")
         else:
@@ -1476,6 +1499,8 @@ def _fase_ciclo():
         return "Enjuagando" if limpieza else "Aplicando"
     if MATERIALES[sel][1] != "UV":
         return "Actuando"
+    if t_uv_on is None:
+        return "Abriendo foco"
     if ciclo_total - ciclo_restante < ciclo_calent:
         return "Calentando UV"
     return "Desinfectando"
@@ -1497,8 +1522,7 @@ def iniciar_ciclo():
     nebu_fin = None
     if metodo == "UV":
         eje_uv.ir_a(ANGULO_ACTIVADO)
-        rele_uv.on()
-        t_uv_on = t_seg
+        t_uv_on = None
     elif nebu_s:
         if metodo == "QUIM":
             nebu_act = nebu_f
@@ -1671,7 +1695,7 @@ def _salir_boot():
 
 def tick_estado(ahora, cmds):
     global ciclo_restante, t_seg, nebu_fin, t_listo, _t_checks, _reanudar
-    global resist_usada
+    global resist_usada, t_uv_on
 
     if _pend_fn is not None:
         if "CANCEL" in cmds and estado in _ACTIVOS:
@@ -1779,6 +1803,13 @@ def tick_estado(ahora, cmds):
             _pausa("PRECALENTANDO", iniciar_ciclo)
 
     elif estado == "CICLO":
+        if t_uv_on is None and MATERIALES[sel][1] == "UV":
+            if not eje_uv.en_destino():
+                return
+            rele_uv.on()
+            t_uv_on = t_seg = ahora
+            print("[CICLO] foco en posicion, UV ON")
+            oled_fase(_fase_ciclo())
         if nebu_fin is not None and time.ticks_diff(ahora, nebu_fin) >= 0:
             nebu_act.off()
             nebu_fin = None

@@ -34,7 +34,7 @@ Tiempos y dosis de cada ciclo en [`firmware/`](firmware/README.md#ciclos).
 
 | Componente | Versión | Estado |
 |---|---|---|
-| Firmware | SUNNYRAIN v1.2 | 8 ciclos con tiempo de contacto, llenado por sensor, purga automática y seguro de puerta hasta el toque final |
+| Firmware | SUNNYRAIN v1.2 | 8 ciclos, llenado por sensor, spray con tiempo de contacto por ciclo, purga por cambio de líquido y tras M7, seguro de puerta hasta el toque final |
 | HMI Nextion | Imágenes v4 | Falta subir el `.HMI` |
 | PCB SunnRain | V5 | Dos capas, THT; fabricada en JLCPCB e instalada en el prototipo |
 | Tarjeta ESP32-S3 | V1 | Diseño terminado; el prototipo usa la DevKitC-1 comercial |
