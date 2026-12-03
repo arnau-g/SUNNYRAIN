@@ -57,10 +57,10 @@ TANQUE_COMUN = (39, 1)
 FLOTADOR_PULL = None
 BOTE_DEBOUNCE_MS  = 1000
 COMUN_DEBOUNCE_MS = 0
-FLOTADORES_FORZAR_OK = True
+FLOTADORES_FORZAR_OK = False
 
 SERVO_DREN = (11, {"CERRADO": 0, "ABIERTO": 90}, 800)
-SERVO_PUERTA = (8, {"LIBRE": 0, "BLOQUEADA": 90}, None)
+SERVO_PUERTA = (8, {"LIBRE": 10, "BLOQUEADA": 90}, 500)
 
 TANQUES_UI = {
     "agua":  ("agua",    "tChkAgua"),
@@ -73,9 +73,9 @@ MATERIALES = {
     "M1": ("Tela / Ropa",           "UV",       900, None,    0,  False),
     "M2": ("Lentes / Gafas",        "UV",       240, None,    0,  False),
     "M3": ("Audifonos",             "UV",       420, None,    0,  False),
-    "M4": ("Ceramica / Utensilios", "SALES",     60, "sales", 7,  True),
-    "M5": ("Billetera / Cuero",     "SALES",     60, "sales", 7,  True),
-    "M6": ("Cepillos / Plastico",   "SALES",     60, "sales", 7,  True),
+    "M4": ("Ceramica / Utensilios", "SALES",     60, "sales", 10, True),
+    "M5": ("Billetera / Cuero",     "SALES",     60, "sales", 10, True),
+    "M6": ("Cepillos / Plastico",   "SALES",     60, "sales", 10, True),
     "M7": ("Nebulizacion en frio",  "QUIM",     600, "quim",  20, True),
     "M8": ("Limpieza resistencia",  "LIMPIEZA",  10, "agua",  10, False),
 }
@@ -113,12 +113,14 @@ TIEMPO_BOOT_MIN_MS          = 30 * 1000
 TIEMPO_HOMING_BASE_MS       = 5 * 1000
 TIEMPO_GUARDAR_EJE_MS       = 10 * 1000
 TIEMPO_APAGADO_MS           = 10 * 1000
-TIEMPO_DRENADO_MS           = 20 * 1000
+TIEMPO_DRENADO_MS           = 5 * 1000
 UV_CALENTAMIENTO_S          = 60
 if MODO_PRUEBAS:
     UV_CALENTAMIENTO_S = 10
 TIEMPO_VALIDACION_MS        = 1500
-TIEMPO_MAX_LLENADO_MS       = 15 * 1000
+TIEMPO_LLENADO_MS           = 6 * 1000
+MARGEN_LLENADO_MS           = 1500
+VERIFICAR_TOQUE_MS          = 60 * 1000
 LLENADO_SIMULADO_MS         = 1500
 BLOQUEO_TIMEOUT_MS          = 60 * 1000
 TIEMPO_LISTO_MS             = 1500
@@ -137,8 +139,8 @@ SIN_SENSOR_ES_OK     = True
 BLOQUEAR_TODO_SI_TODOS_VACIOS = True
 
 ANGULO_BASE      = 0
-ANGULO_GUARDADO  = -60
-ANGULO_ACTIVADO  = 55
+ANGULO_GUARDADO  = -50
+ANGULO_ACTIVADO  = 60
 SERVO_PASO_MS    = 10
 
 VERDE, ROJO, GRIS, AMBAR = 9771, 59944, 38167, 65161
@@ -789,7 +791,7 @@ def oled_bloqueo(l1, l2, alerta=True):
     oled_todo()
 
 
-def oled_completado(titulo="COMPLETADO", l1="Desinfeccion", l2="exitosa!"):
+def oled_completado(titulo="COMPLETADO", l1="Ciclo", l2="terminado"):
     if oled is None:
         return
     _pantalla(_M_FIN, 40)
@@ -1117,12 +1119,14 @@ purga_auto = False
 purga_fase = 0
 _corte_al_arrancar = False
 _purgado = False
+_ver_fn = None
+_ver_tarde = False
 
 _ESPERA = ("SPLASH", "MENU", "FINALIZADO")
 _PAGE4 = ("VALIDANDO", "DOSIFICANDO", "PRECALENTANDO", "BLOQUEO",
-          "GUARDANDO", "PURGA", "AVISO_LIMPIEZA")
+          "GUARDANDO", "PURGA", "AVISO_LIMPIEZA", "VERIFICAR")
 _ACTIVOS = ("VALIDANDO", "DOSIFICANDO", "PRECALENTANDO", "CICLO",
-            "PURGA")
+            "PURGA", "VERIFICAR")
 _TEXTO_FIN = {
     "FIN": None,
     "CANCEL": "Proceso cancelado",
@@ -1131,7 +1135,7 @@ _TEXTO_FIN = {
     "CORTE": "Ciclo interrumpido",
 }
 _OLED_FIN = {
-    "FIN": ("COMPLETADO", "Desinfeccion", "exitosa!"),
+    "FIN": ("COMPLETADO", "Ciclo", "terminado"),
     "CANCEL": ("CANCELADO", "Proceso", "cancelado"),
     "ERROR": ("ERROR", "Detenido", "por error"),
     "FALLA": ("FALLA", "Llenado", "fallido"),
@@ -1399,14 +1403,14 @@ def purga_siguiente():
         set_num("tContador.pco", AMBAR)
         p4("Purga", "Llenando con agua...", "", 0)
         oled_proceso("PURGA", "Llenando", "con agua...")
-        _entrar("PURGA", TIEMPO_MAX_LLENADO_MS)
+        _entrar("PURGA", TIEMPO_LLENADO_MS + MARGEN_LLENADO_MS)
         uso_liquido = True
         comun_rearmar()
         if not FLOTADORES_FORZAR_OK and comun_detecta():
             if comun_liq not in (None, "agua"):
                 print("[LLENADO] comun lleno con %s, falta desague "
                       "(PENDIENTE)" % TANQUES_UI[comun_liq][0])
-            purga_siguiente()
+            entrar_verificar(purga_siguiente, True)
             return
         set_comun("agua")
         bombas["agua"].on()
@@ -1448,7 +1452,7 @@ def iniciar_dosificacion():
         else:
             print("[LLENADO] comun lleno con %s, falta desague (PENDIENTE)"
                   % TANQUES_UI[comun_liq][0])
-        _fin_dosificacion()
+        entrar_verificar(_fin_dosificacion, True)
         return
     set_comun(tanque)
     if tanque == "quim":
@@ -1459,7 +1463,7 @@ def iniciar_dosificacion():
     p4("Llenando tanque comun", "Bomba del bote de " + TANQUES_UI[tanque][0],
        "", 0)
     oled_proceso(nom_corto, "Llenando", "tanque comun")
-    _entrar("DOSIFICANDO", TIEMPO_MAX_LLENADO_MS)
+    _entrar("DOSIFICANDO", TIEMPO_LLENADO_MS + MARGEN_LLENADO_MS)
 
 
 def _fin_dosificacion():
@@ -1475,6 +1479,47 @@ def llenado_fallido():
     print("[LLENADO] FALLA: el tanque comun no se lleno (revisa bomba, "
           "manguera o sensor NIV_TC)")
     iniciar_guardado("FALLA")
+
+
+def entrar_verificar(continuar, ya_lleno=False):
+    global _ver_fn, _ver_tarde
+    _ver_fn, _ver_tarde = continuar, False
+    todo_off()
+    leds_on()
+    ir_pagina(4)
+    p4_cancelar(True)
+    if ya_lleno:
+        print("[LLENADO] el comun ya decia lleno sin bombear: revision")
+        p4("Revisa tanque comun", "Ya marcaba lleno. Toca para continuar",
+           "!", 0)
+    else:
+        print("[LLENADO] el comun no dijo lleno en %d ms: revision" %
+              (TIEMPO_LLENADO_MS + MARGEN_LLENADO_MS))
+        p4("Revisa tanque comun", "No marco lleno. Toca para continuar",
+           "!", 0)
+    set_num("tContador.pco", AMBAR)
+    oled_bloqueo("Revisa comun", "toca p/ seguir", alerta=False)
+    p4_checks()
+    _entrar("VERIFICAR")
+
+
+def verificar_toque():
+    global _ver_fn
+    if _transcurrido() >= VERIFICAR_TOQUE_MS:
+        llenado_fallido()
+        return
+    print("[LLENADO] tanque comun confirmado por la persona")
+    fn, _ver_fn = _ver_fn, None
+    fn()
+
+
+def verificar_tarde():
+    global _ver_tarde
+    if not _ver_tarde and _transcurrido() >= VERIFICAR_TOQUE_MS:
+        _ver_tarde = True
+        p4("Revisa tanque comun", "Paso 1 min. Toca para cancelar", "!", 0)
+        set_num("tContador.pco", ROJO)
+        oled_bloqueo("Revisa comun", "toca p/ cancelar")
 
 
 def iniciar_precalentamiento_o_ciclo():
@@ -1503,7 +1548,7 @@ def _fase_ciclo():
         return "Abriendo foco"
     if ciclo_total - ciclo_restante < ciclo_calent:
         return "Calentando UV"
-    return "Desinfectando"
+    return "En proceso"
 
 
 def iniciar_ciclo():
@@ -1792,7 +1837,7 @@ def tick_estado(ahora, cmds):
         elif r == 2:
             entrar_bloqueo(MATERIALES[sel][3], iniciar_dosificacion)
         elif r == 3:
-            llenado_fallido()
+            entrar_verificar(_fin_dosificacion)
 
     elif estado == "PRECALENTANDO":
         p, s = _pct(), _restante_s()
@@ -1857,7 +1902,7 @@ def tick_estado(ahora, cmds):
             elif r == 2:
                 entrar_bloqueo("agua", _reanudar_purga)
             elif r == 3:
-                llenado_fallido()
+                entrar_verificar(purga_siguiente)
         elif _transcurrido() >= dur:
             _pausa("PURGA fase %d" % purga_fase, purga_siguiente)
 
@@ -1865,6 +1910,13 @@ def tick_estado(ahora, cmds):
         oled_tick(ahora)
         if _transcurrido() >= dur:
             iniciar_menu()
+
+    elif estado == "VERIFICAR":
+        oled_tick(ahora)
+        if "W" in cmds:
+            verificar_toque()
+        else:
+            verificar_tarde()
 
 
 print("=== Camara de Sanitizado SUNNYRAIN v1.2%s ===" %

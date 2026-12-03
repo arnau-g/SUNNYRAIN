@@ -12,11 +12,16 @@ Cambios por versión del firmware.
 - `SUNNYRAIN_pruebas.py`: M4-M7 con 30 s en total.
 - Pines reasignados (los canales CHn siguen igual): BOM1/2/3 → GPIO12/13/14, DREN → 11, pistola K1 → 10, UV K2 → 9 (igual), servo derecho A → 46, servo izquierdo B → 3, SECURITY → 8, LED1/2/3 → 16/15/7, NEBU_F → 6, NIV_TC → 39 (los cuatro sensores 39-42 juntos), OLED SCL/SDA → 4/5.
 - Purga manual: page4 «Cambio de liquido en el tanque comun».
-- Eje UV: ángulos validados en banco, guardado/cerrado −60°, base 0°, abierto/listo 55° (antes 35° / −80°).
+- Eje UV: ángulos validados en banco, guardado/cerrado −50°, base 0°, abierto/listo 60° (antes 35° / −80°). Guardado en −50° (en banco cerraba en −60°) como margen de seguridad.
 - Ciclos UV: primero el foco llega a la posición de listo y después se prende la lámpara; la cuenta regresiva y el calentamiento empiezan con la UV encendida (fase «Abriendo foco» en la OLED mientras se mueve).
 - Tiempos ajustados en banco: spray de sales 7 s (la cámara queda llena de niebla) con 60 s en total para M4-M6; M8 10 s; purga por NEBU_F 2 s (PENDIENTE); precalentamiento largo de la pistola 31 s (medido 28-31 s en frío). En pruebas, M4-M7 duran 30 s en total. Los tiempos de contacto quedan PENDIENTES de validar con la ficha técnica del producto.
 - Sensor del tanque común «super sensible»: sin filtro de rebote y con interrupción (IRQ) en el flanco de lleno; cualquier pulso, por corto que sea, cuenta como lleno y corta la bomba. El pulso se rearma justo antes de cada llenado.
 - Scripts de banco fuera del repo (prueba de servos, sensores de nivel con el LED RGB y NEBU_F); la tarjeta aparte de NEBU_F quedó funcionando (ver `hardware/sunnrain-pcb/README.md`).
+- VERIFICAR, seguro del llenado por tiempo: si el tanque común no marca «lleno» en `TIEMPO_LLENADO_MS` (pendiente de medir, 6 s) + `MARGEN_LLENADO_MS` (1.5 s), o ya marcaba «lleno» antes de bombear (sensor trabado), la bomba se apaga y page4 pide «Revisa tanque comun». Espera sin límite: un toque antes de 1 min sigue sin bombear (la persona lo llenó o lo vio lleno); un toque después de 1 min termina en «Llenado fallido» (guardado seguro). Cancelar hace el guardado. Decide la persona, no el sensor. Reemplaza al «Llenado fallido» directo de 15 s. **Requiere en el HMI:** page4 → Touch Release Event `prints "W",0`.
+- La OLED ya no promete resultados: la pantalla final dice «Ciclo terminado» (antes «Desinfeccion exitosa!») y la fase UV encendida «En proceso» (antes «Desinfectando»).
+- Spray de sales (M4-M6) 10 s (antes 7 s). Drenado 5 s (antes 20 s): el servo abre la manguera y la cierra, y suelta el pulso en ambas posiciones (con pulso continuo se quemó el MG90S estrangulando la manguera).
+- Sensores de nivel validados en banco: `FLOTADORES_FORZAR_OK = False` también en `SUNNYRAIN_pruebas.py`.
+- Seguro de puerta (SG90): libre 10° (1.61 ms), bloqueada 90° = 2.5 ms (validado; con 2 ms solo giraba ~45°) y suelta el pulso 500 ms después de llegar, para no gastar corriente.
 
 ## SUNNYRAIN v1.1
 - Sensores mecánicos de nivel en J8: botes de 300 ml NIV_T1/T2/T3 (GPIO40/41/42; abierto = hay, cerrado = vacío) y tanque común NIV_TC (GPIO12; cerrado = lleno). Solo detectan si hay o no hay líquido.

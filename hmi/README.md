@@ -23,7 +23,7 @@ Git no muestra diferencias dentro del `.HMI`: al hacer commit, describir qué p�
 | page1 | Menú | `btnMat1..6` → `M1..M6`, `btnQ1` → `M7` (nebulización en frío), `btnLimpieza` → `M8`. `lblPruebas` y `lblAviso` fijos |
 | page2 | Ciclo en curso | `lblMaterial`, `lblMetodo`, `lblTiempo`, botón cancelar → `CANCEL`, picture opcional `pMat` |
 | page3 | Final | Al tocar manda `W`. `lblFin` cambia según el motivo: «Proceso cancelado», «Detenido por error» o «Llenado fallido» |
-| page4 | Validación / progreso | `tTitulo`, `tDetalle`, `tContador`, `jProgreso`, `tChkPuerta`, `tChkAgua`, `tChkSales`, `tChkQuim`, `tChkCalor`, `btnCancel4` → `CANCEL` |
+| page4 | Validación / progreso | `tTitulo`, `tDetalle`, `tContador`, `jProgreso`, `tChkPuerta`, `tChkAgua`, `tChkSales`, `tChkQuim`, `tChkCalor`, `btnCancel4` → `CANCEL`. Al tocar el fondo manda `W` (etapa VERIFICAR: «Revisa tanque comun — Toca para continuar»; la leyenda la escribe el firmware en `tDetalle`) |
 
 ## Importar imágenes en el editor
 
@@ -42,6 +42,8 @@ Git no muestra diferencias dentro del `.HMI`: al hacer commit, describir qué p�
 
 ## Pendientes
 
+- page4 → Touch Release Event (de la página): `prints "W",0`. Sin esto, la etapa VERIFICAR del firmware no recibe el toque y solo sale con Cancelar.
+- `txt_maxl` suficiente: `tDetalle` ≥ 42, `tTitulo` ≥ 22, `lblFin` ≥ 20.
 - Subir el `.HMI`.
 - Actualizar el menú si se adopta la glicerina como líquido de la cámara.
 
