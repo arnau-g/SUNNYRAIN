@@ -37,7 +37,6 @@ Cambios por versión del firmware.
 - Arranque: si la flash dice que la pistola se usó hace menos de 30 min antes de apagar la máquina, arranca como tibia (antes siempre fría): con la pistola aún caliente, el precalentamiento frío la hacía escupir antes del spray.
 - Drenaje abierto en el splash para sacar lo que gotea de las bombas; se cierra al pasar al menú y la validación espera a que cierre.
 - Eje UV: en guardado suelta el pulso 0.5 s después de llegar (antes lo mantenía siempre y zumbaba); en activado lo mantiene. Al moverse otra vez lo recupera.
-- Precalentamiento tibio 16 s (antes 12 s): medido en banco, 10 s menos que en frío; la caja mantiene caliente la pistola.
 - Tiempos de prueba como finales: M4-M7 duran 30 s en total, spray + contacto (antes M4-M6 60 s y M7 600 s). Precalentamiento en frío 26 s (antes 29 s: echaba niebla 3 s antes). LEDs solo en el splash (puerta abierta); apagados al arrancar, en el menú, en los avisos y en el proceso.
 - Pistola recién usada (< 5 min): precalienta 5 s (antes 0 s). Aun caliente tarda ~5 s en empezar a echar niebla; con 0 s, el spray de un ciclo de sales seguido no salía. Tabla: 29 s fría / 12 s tibia / 5 s caliente.
 - Sensores de nivel: indicadores visuales que pueden fallar; no forman parte de los objetivos. El sensor del común (láminas de cobre) se degradó con los residuos de sales y químico y con la corrosión, y su lectura se volvió inestable: queda desactivado (`SENSOR_COMUN_ACTIVO = False`) y su reemplazo (flotador mecánico o acero inoxidable) es una mejora pendiente.
