@@ -24,7 +24,7 @@ Tiempos y dosis de cada ciclo en [`firmware/`](firmware/README.md#ciclos).
 
 | Carpeta | Contenido |
 |---|---|
-| [`firmware/`](firmware/) | Firmware MicroPython del ESP32-S3 (producción y modo pruebas) |
+| [`firmware/`](firmware/) | Firmware MicroPython del ESP32-S3 (producción) |
 | [`hmi/`](hmi/) | Interfaz Nextion: páginas, comandos e imágenes |
 | [`hardware/sunnrain-pcb/`](hardware/sunnrain-pcb/) | Placa de actuadores SunnRain V5 (KiCad 10) y gerbers de fabricación |
 | [`hardware/esp32s3-devboard/`](hardware/esp32s3-devboard/) | Tarjeta de desarrollo ESP32-S3 de diseño propio (KiCad 10) |

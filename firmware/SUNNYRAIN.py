@@ -48,18 +48,17 @@ PIN_NEBU_F    = 6
 NEBU_F_ACTIVO = 1
 
 FLOTADORES = {
-    "agua":  (40, 0),
-    "sales": (41, 0),
-    "quim":  (42, 0),
+    "agua":  (40, 1),
+    "sales": (41, 1),
+    "quim":  (42, 1),
 }
 TANQUE_COMUN = (39, 1)
 FLOTADOR_PULL = None
 BOTE_DEBOUNCE_MS  = 1000
 COMUN_DEBOUNCE_MS = 0
-FLOTADORES_FORZAR_OK = False
 
-SERVO_DREN = (11, {"CERRADO": 0, "ABIERTO": 90}, 800)
-SERVO_PUERTA = (8, {"LIBRE": 10, "BLOQUEADA": 90}, 500)
+SERVO_DREN = (11, {"CERRADO": -90, "ABIERTO": 0}, 800, 25)
+SERVO_PUERTA = (8, {"LIBRE": 10, "BLOQUEADA": 90}, 500, 0)
 
 TANQUES_UI = {
     "agua":  ("agua",    "tChkAgua"),
@@ -69,32 +68,21 @@ TANQUES_UI = {
 
 
 MATERIALES = {
-    "M1": ("Tela / Ropa",           "UV",       900, None,    0,  False),
-    "M2": ("Lentes / Gafas",        "UV",       240, None,    0,  False),
-    "M3": ("Audifonos",             "UV",       420, None,    0,  False),
-    "M4": ("Ceramica / Utensilios", "SALES",     60, "sales", 10, True),
-    "M5": ("Billetera / Cuero",     "SALES",     60, "sales", 10, True),
-    "M6": ("Cepillos / Plastico",   "SALES",     60, "sales", 10, True),
-    "M7": ("Nebulizacion en frio",  "QUIM",     600, "quim",  20, True),
+    "M1": ("Tela / Ropa",           "UV",       180, None,    0,  False),
+    "M2": ("Lentes / Gafas",        "UV",        60, None,    0,  False),
+    "M3": ("Audifonos",             "UV",       120, None,    0,  False),
+    "M4": ("Ceramica / Utensilios", "SALES",     30, "sales", 5,  True),
+    "M5": ("Billetera / Cuero",     "SALES",     30, "sales", 5,  True),
+    "M6": ("Cepillos / Plastico",   "SALES",     30, "sales", 5,  True),
+    "M7": ("Nebulizacion en frio",  "QUIM",      30, "quim",  10, True),
     "M8": ("Limpieza resistencia",  "LIMPIEZA",  10, "agua",  10, False),
 }
 CONTACTO_ACTIVO = True
 
-MODO_PRUEBAS = False
-TIEMPOS_PRUEBA = {
-    "M1": 20,
-    "M2": 35,
-    "M3": 50,
-}
-TOTAL_PRUEBA_LIQ_S = 30
-if MODO_PRUEBAS:
-    for _k in list(MATERIALES):
-        _m = MATERIALES[_k]
-        _c = TIEMPOS_PRUEBA.get(_k)
-        if _c is None and _m[5]:
-            _c = max(_m[4], TOTAL_PRUEBA_LIQ_S)
-        if _c is not None:
-            MATERIALES[_k] = _m[:2] + (_c,) + _m[3:]
+TERMINAL = False
+if not TERMINAL:
+    def print(*args, **kwargs):
+        pass
 
 TEXTOS_P2 = {
     "M1": ("Ropa",      "UV"),
@@ -110,36 +98,40 @@ TEXTOS_P2 = {
 
 TIEMPO_BOOT_MIN_MS          = 30 * 1000
 TIEMPO_HOMING_BASE_MS       = 5 * 1000
-TIEMPO_GUARDAR_EJE_MS       = 10 * 1000
+TIEMPO_ASENTAR_EJE_MS       = 500
 TIEMPO_APAGADO_MS           = 10 * 1000
-TIEMPO_DRENADO_MS           = 5 * 1000
-UV_CALENTAMIENTO_S          = 60
-if MODO_PRUEBAS:
-    UV_CALENTAMIENTO_S = 10
+TIEMPO_DRENADO_MS           = 12 * 1000
+UV_CALENTAMIENTO_S          = 30
 TIEMPO_VALIDACION_MS        = 1500
-TIEMPO_LLENADO_MS           = 6 * 1000
-MARGEN_LLENADO_MS           = 1500
+TIEMPO_LLENADO_MS           = 3200
+SENSOR_COMUN_ACTIVO         = False
 VERIFICAR_TOQUE_MS          = 60 * 1000
-LLENADO_SIMULADO_MS         = 1500
-BLOQUEO_TIMEOUT_MS          = 60 * 1000
-TIEMPO_LISTO_MS             = 1500
+USOS_REVISAR_BOTE           = 2
 USOS_PARA_LIMPIEZA          = 3
 TIEMPO_AVISO_LIMPIEZA_MS    = 3000
 PURGA_ANTES_DE   = ("SALES", "LIMPIEZA")
 PURGA_AVISO_MS   = 3000
 PURGA_NEBU_S     = 2
 
-TIEMPO_PRECALENTAR_LARGO_MS   = 31 * 1000
-TIEMPO_PRECALENTAR_CORTO_MS   = 15 * 1000
+TIEMPO_PRECALENTAR_LARGO_MS    = 25000
+TIEMPO_PRECALENTAR_ENFRIADA_MS = 18000
+TIEMPO_PRECALENTAR_CORTO_MS    = 6750
+TIEMPO_PRECALENTAR_CALIENTE_MS = 500
+SPRAY_SALES_S = {
+    TIEMPO_PRECALENTAR_LARGO_MS:    1.2,
+    TIEMPO_PRECALENTAR_ENFRIADA_MS: 1.2,
+    TIEMPO_PRECALENTAR_CORTO_MS:    1.5,
+    TIEMPO_PRECALENTAR_CALIENTE_MS: 1.5,
+}
 INTERVALO_RECALENTAR_LARGO_MS = 30 * 60 * 1000
-INTERVALO_RECALENTAR_CORTO_MS = 10 * 60 * 1000
+INTERVALO_RECALENTAR_CORTO_MS = 5 * 60 * 1000
+INTERVALO_UV_FRIA_MS          = 10 * 60 * 1000
 
 SIN_SENSOR_ES_OK     = True
-BLOQUEAR_TODO_SI_TODOS_VACIOS = True
 
 ANGULO_BASE      = 0
-ANGULO_GUARDADO  = -50
-ANGULO_ACTIVADO  = 60
+ANGULO_GUARDADO  = -39
+ANGULO_ACTIVADO  = 69
 SERVO_PASO_MS    = 10
 
 VERDE, ROJO, GRIS, AMBAR = 9771, 59944, 38167, 65161
@@ -206,6 +198,7 @@ class ServoDual:
         self.angulo = ANGULO_BASE
         self.destino = ANGULO_BASE
         self._t = 0
+        self.asentado = True
         self._escribir(ANGULO_BASE)
 
     @staticmethod
@@ -221,13 +214,25 @@ class ServoDual:
 
     def ir_a(self, angulo):
         self.destino = max(self.EJE_MIN, min(self.EJE_MAX, int(angulo)))
+        if self.destino != self.angulo:
+            self.asentado = False
         print("[SERVO] destino", self.destino)
 
     def en_destino(self):
         return self.angulo == self.destino
 
+    def soltar(self):
+        self.pwm_a.duty_u16(0)
+        self.pwm_b.duty_u16(0)
+        print("[SERVO] eje suelto en", self.angulo)
+
     def tick(self, ahora):
         if self.angulo == self.destino:
+            if not self.asentado and time.ticks_diff(
+                    ahora, self._t) >= TIEMPO_ASENTAR_EJE_MS:
+                self.asentado = True
+                if self.destino == ANGULO_GUARDADO:
+                    self.soltar()
             return
         if time.ticks_diff(ahora, self._t) >= SERVO_PASO_MS:
             self._t = ahora
@@ -241,23 +246,52 @@ eje_uv = ServoDual(PIN_SERVO_A, PIN_SERVO_B)
 class ServoSimple:
 
     def __init__(self, nombre, cfg):
-        gpio, self.pos, self.soltar_ms = cfg
+        gpio, self.pos, self.soltar_ms, self.paso_ms = cfg
         self.nombre = nombre
         self.pwm = PWM(Pin(gpio), freq=50, duty_u16=0) \
             if gpio is not None else None
         self.actual = None
+        self._ang = None
+        self._dest = None
+        self._t_paso = 0
         self._t_soltar = None
 
     def ir(self, posicion):
         if self.pwm is None or posicion == self.actual:
             return
-        self.pwm.duty_u16(ServoDual._duty(self.pos[posicion]))
         self.actual = posicion
-        if self.soltar_ms:
-            self._t_soltar = time.ticks_add(time.ticks_ms(), self.soltar_ms)
+        self._dest = self.pos[posicion]
+        self._t_soltar = None
+        ahora = time.ticks_ms()
+        if not self.paso_ms or self._ang is None:
+            self._ang = self._dest
+            self.pwm.duty_u16(ServoDual._duty(self._ang))
+            self._llego(ahora)
+        else:
+            self._t_paso = ahora
         print("[SERVO %s] %s" % (self.nombre, posicion))
 
+    def recorrido_ms(self, posicion):
+        if not self.paso_ms or self._ang is None or self.pwm is None:
+            return 0
+        return abs(self.pos[posicion] - self._ang) * self.paso_ms
+
+    def _llego(self, ahora):
+        if self.soltar_ms:
+            self._t_soltar = time.ticks_add(ahora, self.soltar_ms)
+
     def tick(self, ahora):
+        if self._ang != self._dest:
+            d = time.ticks_diff(ahora, self._t_paso)
+            if d >= self.paso_ms:
+                n = d // self.paso_ms
+                self._t_paso = time.ticks_add(self._t_paso, n * self.paso_ms)
+                falta = self._dest - self._ang
+                n = min(n, abs(falta))
+                self._ang += n if falta > 0 else -n
+                self.pwm.duty_u16(ServoDual._duty(self._ang))
+                if self._ang == self._dest:
+                    self._llego(ahora)
         if self._t_soltar is not None and \
                 time.ticks_diff(ahora, self._t_soltar) >= 0:
             self.pwm.duty_u16(0)
@@ -276,7 +310,7 @@ def tick_servos(ahora):
 
 class Flotador:
 
-    def __init__(self, nombre, gpio, nivel_si, debounce_ms, forzado):
+    def __init__(self, nombre, gpio, nivel_si, debounce_ms):
         self.nombre = nombre
         self.pin = None
         self.nivel = nivel_si
@@ -284,9 +318,7 @@ class Flotador:
         self.estado = None
         self._crudo = None
         self._t_cambio = 0
-        if forzado:
-            self.estado = True
-        elif gpio is not None:
+        if gpio is not None:
             if FLOTADOR_PULL is None:
                 self.pin = Pin(gpio, Pin.IN)
             else:
@@ -318,11 +350,11 @@ class Flotador:
         return self.estado
 
 
-flotadores = {k: Flotador(k, g, n, BOTE_DEBOUNCE_MS, FLOTADORES_FORZAR_OK)
+flotadores = {k: Flotador(k, g, n, BOTE_DEBOUNCE_MS)
               for k, (g, n) in FLOTADORES.items()}
 _FLOT = tuple(flotadores.values())
-comun = Flotador("comun", None if FLOTADORES_FORZAR_OK else TANQUE_COMUN[0],
-                 TANQUE_COMUN[1], COMUN_DEBOUNCE_MS, False)
+comun = Flotador("comun", TANQUE_COMUN[0], TANQUE_COMUN[1],
+                 COMUN_DEBOUNCE_MS)
 
 _comun_pulso = False
 
@@ -346,28 +378,11 @@ if comun.pin is not None:
                   else Pin.IRQ_FALLING, handler=_irq_comun)
 
 
-def todos_vacios():
-    hay = False
-    for f in _FLOT:
-        if f.estado is None:
-            continue
-        if f.estado:
-            return False
-        hay = True
-    return hay
-
-
-vacios = todos_vacios()
-
-
 def tick_flotadores(ahora):
-    global vacios
     cambio = False
     for f in _FLOT:
         if f.tick(ahora):
             cambio = True
-    if cambio:
-        vacios = todos_vacios()
     if comun.tick(ahora):
         cambio = True
     return cambio
@@ -487,7 +502,6 @@ _PCO = {c: c + ".pco" for c in ("tChkPuerta", "tChkAgua", "tChkSales",
                                 "tChkQuim", "tChkCalor")}
 _CHECKS_TANQUES = tuple((flotadores[k], comp)
                         for k, (_, comp) in TANQUES_UI.items())
-_t_checks = 0
 
 
 def _check(comp, ok, txt_ok="OK", txt_mal="VACIO", color_mal=ROJO):
@@ -864,6 +878,7 @@ ARCHIVO_PURGA       = "/sunnyrain_purga.txt"
 ARCHIVO_ACTIVO      = "/sunnyrain_activo.txt"
 ARCHIVO_CONTADORES  = "/sunnyrain_contadores.txt"
 ARCHIVO_COMUN       = "/sunnyrain_comun.txt"
+ARCHIVO_BOTES       = "/sunnyrain_botes.txt"
 _ARCHIVOS_VIEJOS = (
     ("/parasol_estado.txt", ARCHIVO_ESTADO),
     ("/parasol_usos.txt", ARCHIVO_USOS),
@@ -1015,6 +1030,37 @@ def set_comun(v):
         print("[FLASH]", e)
 
 
+_BOTES = ("agua", "sales", "quim")
+bote_usos = {"agua": 0, "sales": 0, "quim": 0}
+
+
+def _leer_botes():
+    try:
+        with open(ARCHIVO_BOTES) as f:
+            v = f.read().strip().split(",")
+        for i in range(len(_BOTES)):
+            bote_usos[_BOTES[i]] = int(v[i])
+    except (OSError, ValueError, IndexError):
+        pass
+
+
+def set_bote(tanque, n):
+    if bote_usos[tanque] == n:
+        return
+    bote_usos[tanque] = n
+    print("[BOTE] %s: %d usos" % (TANQUES_UI[tanque][0], n))
+    try:
+        with open(ARCHIVO_BOTES, "w") as f:
+            f.write("%d,%d,%d" % (bote_usos["agua"], bote_usos["sales"],
+                                  bote_usos["quim"]))
+    except OSError as e:
+        print("[FLASH]", e)
+
+
+def sumar_bote(tanque):
+    set_bote(tanque, bote_usos[tanque] + 1)
+
+
 def guardar_contadores():
     try:
         with open(ARCHIVO_CONTADORES, "w") as f:
@@ -1072,17 +1118,17 @@ def calcular_precalentamiento():
         return TIEMPO_PRECALENTAR_LARGO_MS
     t = time.ticks_diff(time.ticks_ms(), u)
     if t >= INTERVALO_RECALENTAR_LARGO_MS:
-        return TIEMPO_PRECALENTAR_LARGO_MS
+        return TIEMPO_PRECALENTAR_ENFRIADA_MS
     if t >= INTERVALO_RECALENTAR_CORTO_MS:
         return TIEMPO_PRECALENTAR_CORTO_MS
-    return 0
+    return TIEMPO_PRECALENTAR_CALIENTE_MS
 
 
 def calcular_calentamiento_uv():
     u = control["ultima_uv_ms"]
     if u is None:
         return UV_CALENTAMIENTO_S
-    if time.ticks_diff(time.ticks_ms(), u) >= INTERVALO_RECALENTAR_CORTO_MS:
+    if time.ticks_diff(time.ticks_ms(), u) >= INTERVALO_UV_FRIA_MS:
         return UV_CALENTAMIENTO_S
     return 0
 
@@ -1093,9 +1139,6 @@ dur = 0
 sel = None
 nom_corto = ""
 limpieza = False
-bloqueo = None
-_reanudar = None
-t_listo = None
 en_reposo = False
 guardado_motivo = None
 titulo_guardado = ""
@@ -1108,9 +1151,11 @@ ciclo_total = 1
 ciclo_calent = 0
 drenar_pendiente = False
 drenando = False
+dren_usado = False
 nebu_act = nebulizador
 uso_nebu = False
 uso_liquido = False
+spray_sales = None
 resist_usada = False
 t_uv_on = None
 en_purga = False
@@ -1120,10 +1165,13 @@ _corte_al_arrancar = False
 _purgado = False
 _ver_fn = None
 _ver_tarde = False
+_bombeo = False
+_aviso_bote = None
 
 _ESPERA = ("SPLASH", "MENU", "FINALIZADO")
-_PAGE4 = ("VALIDANDO", "DOSIFICANDO", "PRECALENTANDO", "BLOQUEO",
-          "GUARDANDO", "PURGA", "AVISO_LIMPIEZA", "VERIFICAR")
+_PAGE4 = ("VALIDANDO", "DOSIFICANDO", "PRECALENTANDO",
+          "GUARDANDO", "PURGA", "AVISO_LIMPIEZA", "VERIFICAR",
+          "AVISO_BOTE")
 _ACTIVOS = ("VALIDANDO", "DOSIFICANDO", "PRECALENTANDO", "CICLO",
             "PURGA", "VERIFICAR")
 _TEXTO_FIN = {
@@ -1162,21 +1210,13 @@ def _pct():
 
 
 def comun_lleno():
-    if FLOTADORES_FORZAR_OK:
-        return _transcurrido() >= LLENADO_SIMULADO_MS
-    return comun_detecta()
+    return SENSOR_COMUN_ACTIVO and comun_detecta()
 
 
 def _llenado_tick(tanque):
-    if not flotadores[tanque].ok():
-        bombas[tanque].off()
-        return 2
-    if comun_lleno():
+    if _transcurrido() >= TIEMPO_LLENADO_MS or comun_lleno():
         bombas[tanque].off()
         return 1
-    if _transcurrido() >= dur:
-        bombas[tanque].off()
-        return 3
     return 0
 
 
@@ -1188,6 +1228,7 @@ def iniciar_splash():
     todo_off()
     leds_on()
     puerta_desbloquear()
+    servo_dren.ir("ABIERTO")
     ir_pagina(0)
     nextion_cmd("thsp=0")
     oled_splash()
@@ -1210,7 +1251,8 @@ def entrar_reposo():
 
 
 def iniciar_menu():
-    leds_on()
+    leds_off()
+    servo_dren.ir("CERRADO")
     ir_pagina(1)
     if purga_pendiente:
         set_texto("lblAviso", "Se recomienda limpieza")
@@ -1218,35 +1260,22 @@ def iniciar_menu():
     elif usos_sin_limpieza >= USOS_PARA_LIMPIEZA:
         set_texto("lblAviso", "Haz la Limpieza manual")
         set_num("lblAviso.pco", AMBAR)
+    else:
+        for k in _BOTES:
+            if flotadores[k].estado is False:
+                set_texto("lblAviso", "Bote vacio: " + TANQUES_UI[k][0])
+                set_num("lblAviso.pco", AMBAR)
+                break
     oled_menu()
     flush_uart()
     _entrar("MENU")
     gc.collect()
 
 
-def entrar_bloqueo(motivo, reanudar=None):
-    global bloqueo, t_listo, _reanudar
-    bloqueo, t_listo, _reanudar = motivo, None, reanudar
-    todo_off()
-    leds_on()
-    ir_pagina(4)
-    p4_cancelar(True)
-    if motivo == "GLOBAL":
-        p4("Botes vacios", "Rellena al menos un bote para continuar", "!", 0)
-        oled_bloqueo("Botes vacios", "Rellena uno")
-    else:
-        nom = TANQUES_UI[motivo][0]
-        p4("Bote vacio", "Rellena el bote de " + nom, "!", 0)
-        oled_bloqueo("Bote vacio:", nom)
-    set_num("tContador.pco", ROJO)
-    p4_checks()
-    _entrar("BLOQUEO")
-
-
 def seleccionar(clave):
     global sel, nom_corto, uso_nebu, uso_liquido, t_uv_on, limpieza
-    global resist_usada, en_purga, purga_auto, _purgado
-    en_purga = purga_auto = False
+    global resist_usada, en_purga, purga_auto, _purgado, dren_usado
+    en_purga = purga_auto = dren_usado = False
     ya_purgado, _purgado = _purgado, False
     sel = clave
     uso_nebu = uso_liquido = resist_usada = False
@@ -1275,7 +1304,8 @@ def seleccionar(clave):
     set_num("tContador.pco", AMBAR)
     p4_checks()
     oled_proceso(nom_corto, "Validando", "niveles...")
-    _entrar("VALIDANDO", TIEMPO_VALIDACION_MS)
+    _entrar("VALIDANDO", max(TIEMPO_VALIDACION_MS,
+                             servo_dren.recorrido_ms("CERRADO") + 300))
 
 
 def iniciar_purga(auto=False):
@@ -1298,14 +1328,10 @@ def iniciar_purga(auto=False):
     p4_checks()
 
 
-def _reanudar_purga():
-    global purga_fase
-    purga_fase = 0
-    purga_siguiente()
-
-
 def purga_siguiente():
     global purga_fase, uso_liquido, en_purga, purga_auto, _purgado
+    global dren_usado
+    global _bombeo
     purga_fase += 1
     if purga_fase == 1:
         leds_off()
@@ -1313,30 +1339,37 @@ def purga_siguiente():
         set_num("tContador.pco", AMBAR)
         p4("Purga", "Llenando con agua...", "", 0)
         oled_proceso("PURGA", "Llenando", "con agua...")
-        _entrar("PURGA", TIEMPO_LLENADO_MS + MARGEN_LLENADO_MS)
+        _entrar("PURGA", TIEMPO_LLENADO_MS)
         uso_liquido = True
+        _bombeo = False
         comun_rearmar()
-        if not FLOTADORES_FORZAR_OK and comun_detecta():
+        if SENSOR_COMUN_ACTIVO and comun_detecta():
             if comun_liq not in (None, "agua"):
                 print("[LLENADO] comun lleno con %s, falta desague "
                       "(PENDIENTE)" % TANQUES_UI[comun_liq][0])
-            entrar_verificar(purga_siguiente, True)
+            entrar_verificar(purga_siguiente)
             return
         set_comun("agua")
         bombas["agua"].on()
+        _bombeo = True
         marcar_activo()
     elif purga_fase == 2:
         bombas["agua"].off()
+        if _bombeo:
+            _bombeo = False
+            sumar_bote("agua")
         nebu_f.on()
         p4("Purga", "Purgando en frio con agua...", "", 0)
         oled_proceso("PURGA", "Purgando", "en frio...")
         _entrar("PURGA", PURGA_NEBU_S * 1000)
     elif purga_fase == 3:
         nebu_f.off()
+        rampa = servo_dren.recorrido_ms("ABIERTO")
         servo_dren.ir("ABIERTO")
+        dren_usado = True
         p4("Purga", "Drenando camara...", "", 0)
         oled_proceso("PURGA", "Drenando", "camara...")
-        _entrar("PURGA", TIEMPO_DRENADO_MS)
+        _entrar("PURGA", rampa + TIEMPO_DRENADO_MS)
     else:
         servo_dren.ir("CERRADO")
         set_purga(False)
@@ -1350,34 +1383,40 @@ def purga_siguiente():
 
 
 def iniciar_dosificacion():
-    global uso_liquido
+    global uso_liquido, _bombeo
     tanque = MATERIALES[sel][3]
     leds_off()
     servo_dren.ir("CERRADO")
     uso_liquido = True
+    _bombeo = False
     comun_rearmar()
-    if not FLOTADORES_FORZAR_OK and comun_detecta():
+    if SENSOR_COMUN_ACTIVO and comun_detecta():
         if comun_liq in (None, tanque):
             print("[LLENADO] el tanque comun ya estaba lleno")
         else:
             print("[LLENADO] comun lleno con %s, falta desague (PENDIENTE)"
                   % TANQUES_UI[comun_liq][0])
-        entrar_verificar(_fin_dosificacion, True)
+        entrar_verificar(_fin_dosificacion)
         return
     set_comun(tanque)
     if tanque == "quim":
         set_purga(True)
     bombas[tanque].on()
+    _bombeo = True
     marcar_activo()
     set_num("tContador.pco", AMBAR)
     p4("Llenando tanque comun", "Bomba del bote de " + TANQUES_UI[tanque][0],
        "", 0)
     oled_proceso(nom_corto, "Llenando", "tanque comun")
-    _entrar("DOSIFICANDO", TIEMPO_LLENADO_MS + MARGEN_LLENADO_MS)
+    _entrar("DOSIFICANDO", TIEMPO_LLENADO_MS)
 
 
 def _fin_dosificacion():
+    global _bombeo
     bombas[MATERIALES[sel][3]].off()
+    if _bombeo:
+        _bombeo = False
+        sumar_bote(MATERIALES[sel][3])
     if MATERIALES[sel][1] == "QUIM":
         set_purga(True)
     iniciar_precalentamiento_o_ciclo()
@@ -1391,22 +1430,15 @@ def llenado_fallido():
     iniciar_guardado("FALLA")
 
 
-def entrar_verificar(continuar, ya_lleno=False):
+def entrar_verificar(continuar):
     global _ver_fn, _ver_tarde
     _ver_fn, _ver_tarde = continuar, False
     todo_off()
-    leds_on()
     ir_pagina(4)
     p4_cancelar(True)
-    if ya_lleno:
-        print("[LLENADO] el comun ya decia lleno sin bombear: revision")
-        p4("Revisa tanque comun", "Ya marcaba lleno. Toca para continuar",
-           "!", 0)
-    else:
-        print("[LLENADO] el comun no dijo lleno en %d ms: revision" %
-              (TIEMPO_LLENADO_MS + MARGEN_LLENADO_MS))
-        p4("Revisa tanque comun", "No marco lleno. Toca para continuar",
-           "!", 0)
+    print("[LLENADO] el comun ya decia lleno sin bombear: revision")
+    p4("Revisa tanque comun", "Ya marcaba lleno. Toca para continuar",
+       "!", 0)
     set_num("tContador.pco", AMBAR)
     oled_bloqueo("Revisa comun", "toca p/ seguir", alerta=False)
     p4_checks()
@@ -1433,10 +1465,11 @@ def verificar_tarde():
 
 
 def iniciar_precalentamiento_o_ciclo():
-    global uso_nebu
+    global uso_nebu, spray_sales
     metodo, nebu_s = MATERIALES[sel][1], MATERIALES[sel][4]
     precal = calcular_precalentamiento() \
         if nebu_s and metodo != "QUIM" else 0
+    spray_sales = SPRAY_SALES_S.get(precal) if metodo == "SALES" else None
     if precal:
         nebulizador.on()
         uso_nebu = True
@@ -1465,6 +1498,8 @@ def iniciar_ciclo():
     global ciclo_restante, t_seg, nebu_fin, ciclo_total, ciclo_calent
     global t_uv_on, uso_nebu, resist_usada, nebu_act
     nombre, metodo, ciclo_s, _, nebu_s, contacto = MATERIALES[sel]
+    if metodo == "SALES" and spray_sales:
+        nebu_s = spray_sales
     if metodo != "UV":
         ciclo_s = max(ciclo_s, nebu_s) if CONTACTO_ACTIVO and contacto \
             else nebu_s
@@ -1487,7 +1522,7 @@ def iniciar_ciclo():
         nebu_act.on()
         uso_nebu = True
         marcar_activo()
-        nebu_fin = time.ticks_add(t_seg, nebu_s * 1000)
+        nebu_fin = time.ticks_add(t_seg, int(nebu_s * 1000))
         if metodo in ("SALES", "QUIM"):
             set_usos(usos_sin_limpieza + 1)
     mat_txt, metodo_txt = TEXTOS_P2[sel]
@@ -1531,7 +1566,7 @@ def iniciar_guardado(motivo):
             control["ultima_uv_ms"] = ahora
         p4(tit, "Guardando foco UV...", "", 0)
         oled_proceso(cab, "Guardando", "foco UV...")
-        espera = TIEMPO_GUARDAR_EJE_MS
+        espera = 0
     else:
         p4(tit, "Revisa bomba, manguera o sensor" if motivo == "FALLA"
            else "Apagando actuadores...", "", 0)
@@ -1544,13 +1579,14 @@ def iniciar_guardado(motivo):
 
 
 def _abrir_drenaje():
-    global drenar_pendiente, drenando
+    global drenar_pendiente, drenando, dren_usado
     drenar_pendiente = False
-    drenando = True
+    drenando = dren_usado = True
+    rampa = servo_dren.recorrido_ms("ABIERTO")
     servo_dren.ir("ABIERTO")
     p4(titulo_guardado, "Drenando camara...", "", 0)
     oled_proceso(cab_guardado, "Drenando", "camara...")
-    _entrar("GUARDANDO", TIEMPO_DRENADO_MS)
+    _entrar("GUARDANDO", rampa + TIEMPO_DRENADO_MS)
 
 
 def _fin_guardado():
@@ -1578,7 +1614,30 @@ def finalizar():
     elif guardado_motivo in ("CANCEL", "ERROR"):
         control["ciclos_cancelados"] += 1
     guardar_contadores()
+    final_con_aviso()
+
+
+def final_con_aviso():
+    global _aviso_bote
+    for k in _BOTES:
+        if bote_usos[k] >= USOS_REVISAR_BOTE:
+            _aviso_bote = k
+            nom = TANQUES_UI[k][0]
+            ir_pagina(4)
+            p4_cancelar(False)
+            p4("Revisa bote: " + nom,
+               "Lleva %d usos. Toca para continuar" % bote_usos[k], "!", 0)
+            set_num("tContador.pco", AMBAR)
+            oled_bloqueo("Revisa bote", nom, alerta=False)
+            p4_checks()
+            _entrar("AVISO_BOTE")
+            return
     mostrar_final()
+
+
+def aviso_bote_ok():
+    set_bote(_aviso_bote, 0)
+    final_con_aviso()
 
 
 def mostrar_final():
@@ -1588,17 +1647,19 @@ def mostrar_final():
     if txt:
         set_texto("lblFin", txt)
     if guardado_motivo == "FIN" and limpieza:
-        oled_completado("COMPLETADO", "Limpieza", "terminada")
+        t, l1, l2 = "COMPLETADO", "Limpieza", "terminada"
     else:
         t, l1, l2 = _OLED_FIN.get(guardado_motivo, _OLED_FIN["FIN"])
-        oled_completado(t, l1, l2)
+    if dren_usado:
+        l1, l2 = "Vacia el", "drenaje"
+    oled_completado(t, l1, l2)
     flush_uart()
     _entrar("FINALIZADO")
     gc.collect()
 
 
 def iniciar_aviso_limpieza():
-    leds_on()
+    leds_off()
     ir_pagina(4)
     p4_cancelar(False)
     p4("Limpieza requerida", "Haz la Limpieza manual (M8) para continuar",
@@ -1610,17 +1671,20 @@ def iniciar_aviso_limpieza():
 
 
 def secuencia_segura(titulo, detalle, cab):
+    global dren_usado
     todo_off()
     leds_off()
     puerta_bloquear()
     eje_uv.ir_a(ANGULO_GUARDADO)
+    rampa = servo_dren.recorrido_ms("ABIERTO")
     servo_dren.ir("ABIERTO")
+    dren_usado = True
     ir_pagina(4)
     p4_cancelar(False)
     set_num("tContador.pco", AMBAR)
     p4(titulo, detalle, "", 0)
     oled_proceso(cab, "Drenando", "camara...")
-    ms = TIEMPO_DRENADO_MS
+    ms = rampa + TIEMPO_DRENADO_MS
     t = time.ticks_ms()
     while True:
         ahora = time.ticks_ms()
@@ -1642,21 +1706,15 @@ def _salir_boot():
     if _corte_al_arrancar:
         guardado_motivo = "CORTE"
         mostrar_final()
-    elif BLOQUEAR_TODO_SI_TODOS_VACIOS and vacios:
-        entrar_bloqueo("GLOBAL")
     else:
         iniciar_splash()
 
 
 def tick_estado(ahora, cmds):
-    global ciclo_restante, t_seg, nebu_fin, t_listo, _t_checks, _reanudar
+    global ciclo_restante, t_seg, nebu_fin
     global resist_usada, t_uv_on
 
     if estado in _ESPERA:
-        if estado != "FINALIZADO" and BLOQUEAR_TODO_SI_TODOS_VACIOS \
-                and vacios:
-            entrar_bloqueo("GLOBAL")
-            return
         if en_reposo:
             if cmds:
                 if estado == "FINALIZADO":
@@ -1683,38 +1741,6 @@ def tick_estado(ahora, cmds):
         oled_tick(ahora)
         return
 
-    if estado == "BLOQUEO":
-        if time.ticks_diff(ahora, _t_checks) >= 1000:
-            _t_checks = ahora
-            p4_checks()
-        listo = (not vacios) if bloqueo == "GLOBAL" \
-            else flotadores[bloqueo].ok()
-        if listo and t_listo is None:
-            t_listo = ahora
-            p4("Listo", "Nivel recuperado", "OK")
-            set_num("tContador.pco", VERDE)
-            oled_bloqueo("Nivel OK", "Continuando...", alerta=False)
-        if t_listo is not None and \
-                time.ticks_diff(ahora, t_listo) >= TIEMPO_LISTO_MS:
-            if _reanudar is not None:
-                fn, _reanudar = _reanudar, None
-                fn()
-            else:
-                iniciar_splash()
-        elif "CANCEL" in cmds:
-            if _reanudar is not None:
-                _reanudar = None
-                iniciar_guardado("CANCEL")
-            else:
-                iniciar_splash()
-        elif _reanudar is not None and \
-                _transcurrido() >= BLOQUEO_TIMEOUT_MS:
-            _reanudar = None
-            iniciar_guardado("CANCEL")
-        else:
-            oled_tick(ahora)
-        return
-
     if "CANCEL" in cmds and estado in _ACTIVOS:
         iniciar_guardado("CANCEL")
         return
@@ -1725,10 +1751,10 @@ def tick_estado(ahora, cmds):
         oled_tick(ahora, p, _restante_s())
         if _transcurrido() >= dur:
             tanque = MATERIALES[sel][3]
-            if flotadores[tanque].ok():
-                iniciar_dosificacion()
-            else:
-                entrar_bloqueo(tanque, iniciar_dosificacion)
+            if not flotadores[tanque].ok():
+                print("[NIVEL] el sensor de %s marca vacio (solo aviso)" %
+                      TANQUES_UI[tanque][0])
+            iniciar_dosificacion()
 
     elif estado == "DOSIFICANDO":
         p = _pct()
@@ -1737,10 +1763,6 @@ def tick_estado(ahora, cmds):
         r = _llenado_tick(MATERIALES[sel][3])
         if r == 1:
             _fin_dosificacion()
-        elif r == 2:
-            entrar_bloqueo(MATERIALES[sel][3], iniciar_dosificacion)
-        elif r == 3:
-            entrar_verificar(_fin_dosificacion)
 
     elif estado == "PRECALENTANDO":
         p, s = _pct(), _restante_s()
@@ -1752,7 +1774,7 @@ def tick_estado(ahora, cmds):
 
     elif estado == "CICLO":
         if t_uv_on is None and MATERIALES[sel][1] == "UV":
-            if not eje_uv.en_destino():
+            if not eje_uv.asentado:
                 return
             rele_uv.on()
             t_uv_on = t_seg = ahora
@@ -1786,7 +1808,7 @@ def tick_estado(ahora, cmds):
         set_segundos("tContador", s)
         set_progreso(p)
         oled_tick(ahora, p, s)
-        if _transcurrido() >= dur and eje_uv.en_destino():
+        if _transcurrido() >= dur and eje_uv.asentado:
             if drenar_pendiente:
                 _abrir_drenaje()
             else:
@@ -1801,10 +1823,6 @@ def tick_estado(ahora, cmds):
             r = _llenado_tick("agua")
             if r == 1:
                 purga_siguiente()
-            elif r == 2:
-                entrar_bloqueo("agua", _reanudar_purga)
-            elif r == 3:
-                entrar_verificar(purga_siguiente)
         elif _transcurrido() >= dur:
             purga_siguiente()
 
@@ -1820,16 +1838,28 @@ def tick_estado(ahora, cmds):
         else:
             verificar_tarde()
 
+    elif estado == "AVISO_BOTE":
+        oled_tick(ahora)
+        if "W" in cmds:
+            aviso_bote_ok()
 
-print("=== Camara de Sanitizado SUNNYRAIN v1.2%s ===" %
-      (" MODO PRUEBAS" if MODO_PRUEBAS else ""))
+
+print("=== Camara de Sanitizado SUNNYRAIN v1.2 ===")
 todo_off()
 puerta_bloquear()
 servo_dren.ir("CERRADO")
 migrar_flash()
 
-_escribir_bucket(MAX_BUCKETS)
-print("[FLASH] arranque: resistencia fria (precalentamiento largo)")
+_b = _leer_bucket()
+if _b is not None and _b < MAX_BUCKETS:
+    control["ultima_interaccion_ms"] = time.ticks_add(
+        time.ticks_ms(), -INTERVALO_RECALENTAR_CORTO_MS)
+    _escribir_bucket(_bucket_actual())
+    print("[FLASH] arranque: pistola usada hace poco antes de apagar "
+          "-> tibia")
+else:
+    _escribir_bucket(MAX_BUCKETS)
+    print("[FLASH] arranque: resistencia fria (precalentamiento largo)")
 leer_contadores()
 print("[FLASH] ciclos: %d completados, %d cancelados, %d llenados "
       "fallidos" % (control["ciclos_completados"],
@@ -1838,14 +1868,15 @@ print("[FLASH] ciclos: %d completados, %d cancelados, %d llenados "
 usos_sin_limpieza = _leer_usos()
 purga_pendiente = _leer_purga()
 comun_liq = _leer_comun()
+_leer_botes()
+print("[FLASH] botes (usos): agua %d, sales %d, quim %d" %
+      (bote_usos["agua"], bote_usos["sales"], bote_usos["quim"]))
 print("[FLASH] tanque comun: %s" %
       (TANQUES_UI[comun_liq][0] if comun_liq else "sin registro"))
 if purga_pendiente:
     print("[FLASH] purga pendiente (quedo cloro de un M7)")
 print("[FLASH] usos sin limpieza: %d de %d" %
       (usos_sin_limpieza, USOS_PARA_LIMPIEZA))
-if FLOTADORES_FORZAR_OK:
-    print("[NIVEL] sensores FORZADOS (banco de pruebas sin liquido)")
 
 nextion_iniciar()
 
@@ -1864,7 +1895,7 @@ if _corte is not None:
         print("[ERROR] al recuperar el corte:", e)
     _corte_al_arrancar = True
 
-leds_on()
+leds_off()
 ir_pagina(4)
 p4_cancelar(False)
 set_num("tContador.pco", AMBAR)
@@ -1872,8 +1903,7 @@ set_num("tContador.pco", AMBAR)
 _entrar("BOOT", TIEMPO_BOOT_MIN_MS)
 eje_uv.ir_a(ANGULO_BASE)
 _homing_guardado = False
-p4("Inicializando", "MODO PRUEBAS: tiempos cortos" if MODO_PRUEBAS
-   else "Preparando sistema...", "", 0)
+p4("Inicializando", "Preparando sistema...", "", 0)
 p4_checks()
 oled_proceso("SUNNYRAIN", "Iniciando", "sistema...")
 gc.collect()
@@ -1915,18 +1945,15 @@ while True:
         leds_off()
         _errores_seguidos += 1
         print("[ERROR #%d en %s]" % (_errores_seguidos, estado), e)
-        if hasattr(sys, "print_exception"):
+        if TERMINAL and hasattr(sys, "print_exception"):
             sys.print_exception(e)
         try:
-            _activo_err = estado in _ACTIVOS or \
-                (estado == "BLOQUEO" and _reanudar is not None)
+            _activo_err = estado in _ACTIVOS
             if _activo_err and _errores_seguidos < 2:
-                _reanudar = None
                 if sel and MATERIALES[sel][1] != "UV":
                     uso_nebu = uso_liquido = True
                 iniciar_guardado("ERROR")
             elif _activo_err or estado == "GUARDANDO":
-                _reanudar = None
                 secuencia_segura("Error", "Asegurando camara...", "ERROR")
                 guardado_motivo = "ERROR"
                 finalizar()

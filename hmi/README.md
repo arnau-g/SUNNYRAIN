@@ -42,7 +42,7 @@ Git no muestra diferencias dentro del `.HMI`: al hacer commit, describir qué p�
 
 ## Pendientes
 
-- page4 → Touch Release Event (de la página): `prints "W",0`. Sin esto, la etapa VERIFICAR del firmware no recibe el toque y solo sale con Cancelar.
+- page4 → Touch Release Event (de la página): `prints "W",0`. Sin esto, las etapas VERIFICAR y AVISO_BOTE del firmware no reciben el toque (VERIFICAR solo sale con Cancelar y AVISO_BOTE se queda esperando).
 - `txt_maxl` suficiente: `tDetalle` ≥ 42, `tTitulo` ≥ 22, `lblFin` ≥ 20.
 - Subir el `.HMI`.
 - Actualizar el menú si se adopta la glicerina como líquido de la cámara.
